@@ -11,6 +11,15 @@ Leva cerca de 1 hora de cliques, mais a espera de aprovação da Meta (de minuto
 - um cartão de crédito, porque a Meta cobra alguns centavos por mensagem enviada;
 - o CNPJ da Ganê (opcional, mas libera mais mensagens por dia).
 
+### E se o chip já tem WhatsApp Business?
+
+Um número que vai para a API **deixa de funcionar no aplicativo**: as conversas daquele número só chegam ao sistema, e ninguém consegue responder pelo celular. Por isso:
+
+- **(71) 98207-5647, o número de contato da Ganê** (botão do site), deve **continuar no aplicativo WhatsApp Business**, para a equipe conversar com os clientes.
+- **Para os avisos automáticos, use outro chip**, só para isso. Um chip pré-pago simples basta. Ninguém responde por ele; ele só manda os avisos dos pedidos.
+
+Existe também a "coexistência", que usa o mesmo número no aplicativo e na API ao mesmo tempo. Ela só é liberada por empresas parceiras da Meta (por exemplo, Twilio e 360dialog), que cobram mensalidade, e exige uma integração diferente da atual. Para começar, o segundo chip é o caminho mais simples e mais barato.
+
 > Os sites da Meta mudam de nome e de lugar com frequência. Se algum botão não estiver exatamente onde está escrito, procure pelo nome parecido. Se travar, me mande um print da tela.
 
 ---

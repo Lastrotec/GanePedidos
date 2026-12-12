@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { Header } from './components/Header'
 import { Hero } from './components/Hero'
 import { LiquidIntro } from './components/LiquidIntro'
-import { AboutSection, ComingSoon, EventsSection, ExperiencesSection, Footer, SalvadorSection } from './components/Sections'
+import { AboutSection, ComingSoon, EventsSection, ExperiencesSection, Footer, SalvadorSection, WhatsFlutuante } from './components/Sections'
 import { ScrollTrigger } from './motion/gsap'
 import { MotionProvider, useMotion } from './motion/MotionProvider'
 import { ReducedMotionHandler } from './motion/ReducedMotionHandler'
@@ -38,6 +38,7 @@ function Page() {
         <ComingSoon />
       </main>
       <Footer />
+      {!introActive && <WhatsFlutuante />}
     </>
   )
 }

@@ -1,7 +1,46 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { safeUrl, site } from '../config/site'
 import { useReveal } from '../motion/useReveal'
 import { Logo } from './Logo'
+
+/** Balão do WhatsApp com o fone, em traço próprio. */
+export function IconeWhatsApp({ size = 20 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" focusable="false">
+      <path d="M12 2.6a9.4 9.4 0 0 0-8.1 14.2L2.6 21.4l4.7-1.2A9.4 9.4 0 1 0 12 2.6z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+      <path
+        d="M8.6 7.4c.25-.5.5-.55.8-.55h.62c.2 0 .44.08.56.36l.82 1.92c.1.25.04.46-.1.63l-.55.66c-.16.18-.18.37-.08.56.55 1 1.38 1.82 2.4 2.38.2.1.4.08.56-.1l.66-.75c.18-.2.4-.26.64-.16l1.92.9c.26.12.36.3.34.55-.06.86-.6 1.8-1.58 2-.95.2-2.4-.1-4.26-1.66-1.86-1.57-2.76-3.3-2.95-4.34-.17-1 .17-1.86.48-2.4z"
+        fill="currentColor"
+      />
+    </svg>
+  )
+}
+
+/** Botão fixo de WhatsApp no canto da tela. */
+export function WhatsFlutuante() {
+  const whatsapp = safeUrl(site.contacts.whatsapp)
+  // No celular, só aparece depois da primeira tela (não cobre o botão do topo)
+  const [visivel, setVisivel] = useState(false)
+  useEffect(() => {
+    const ver = () => setVisivel(window.innerWidth >= 760 || window.scrollY > window.innerHeight * 0.6)
+    ver()
+    window.addEventListener('scroll', ver, { passive: true })
+    window.addEventListener('resize', ver)
+    return () => {
+      window.removeEventListener('scroll', ver)
+      window.removeEventListener('resize', ver)
+    }
+  }, [])
+  if (!whatsapp || !visivel) return null
+  return (
+    <a className="whats-fixo" href={whatsapp} target="_blank" rel="noopener noreferrer" aria-label="Fale com a Ganê no WhatsApp">
+      <span className="whats-fixo__rotulo">Fale com a gente</span>
+      <span className="whats-fixo__bola">
+        <IconeWhatsApp size={28} />
+      </span>
+    </a>
+  )
+}
 
 /** Linhas de título que sobem de dentro de uma máscara. */
 function Lines({ lines, accentLast = false }: { lines: string[]; accentLast?: boolean }) {
@@ -139,6 +178,7 @@ export function ComingSoon() {
   useReveal(ref)
   const { comingSoon } = site
   const instagram = safeUrl(site.contacts.instagram)
+  const whatsapp = safeUrl(site.contacts.whatsapp)
   return (
     <section ref={ref} className="soon" aria-labelledby="soon-title">
       <div className="wrap soon__inner">
@@ -151,6 +191,12 @@ export function ComingSoon() {
         {instagram && (
           <a className="btn btn--caramel" href={instagram} target="_blank" rel="noopener noreferrer" data-reveal>
             {comingSoon.instagramCta}
+          </a>
+        )}
+        {whatsapp && (
+          <a className="btn btn--caramel" href={whatsapp} target="_blank" rel="noopener noreferrer" data-reveal>
+            <IconeWhatsApp />
+            {comingSoon.whatsappCta}
           </a>
         )}
       </div>

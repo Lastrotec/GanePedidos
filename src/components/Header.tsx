@@ -11,6 +11,7 @@ const NAV = [
 
 export function Header() {
   const instagram = safeUrl(site.contacts.instagram)
+  const whatsapp = safeUrl(site.contacts.whatsapp)
   const [scrolled, setScrolled] = useState(false)
 
   // O vidro fica um pouco mais denso depois que a página rola
@@ -39,6 +40,10 @@ export function Header() {
         {instagram ? (
           <a className="pill" href={instagram} target="_blank" rel="noopener noreferrer">
             Instagram
+          </a>
+        ) : whatsapp ? (
+          <a className="pill" href={whatsapp} target="_blank" rel="noopener noreferrer">
+            Fale com a gente
           </a>
         ) : (
           <span className="pill pill--static">{site.statusLabel}</span>

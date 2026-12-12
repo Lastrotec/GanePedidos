@@ -806,3 +806,71 @@ a.pill:hover {
 .intro.is-dark .intro__skip {
   color: var(--on-dark);
 }
+
+/* ---------- WhatsApp ---------- */
+.btn svg {
+  flex: none;
+}
+.soon__inner .btn + .btn {
+  margin-top: 14px;
+}
+.whats-fixo {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  animation: whats-entra 0.7s var(--ease) 1.2s both;
+}
+.whats-fixo__bola {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: #1fae54;
+  color: #fff;
+  box-shadow:
+    0 14px 30px -12px rgba(18, 90, 48, 0.55),
+    0 0 0 4px rgba(255, 255, 255, 0.9);
+  transition: transform 0.4s var(--ease);
+}
+.whats-fixo__rotulo {
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--choc);
+  color: var(--white);
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 10px 24px -14px rgba(36, 20, 12, 0.6);
+  opacity: 0;
+  transform: translateX(8px);
+  pointer-events: none;
+  transition:
+    opacity 0.35s var(--ease),
+    transform 0.35s var(--ease);
+}
+.whats-fixo:hover .whats-fixo__bola,
+.whats-fixo:focus-visible .whats-fixo__bola {
+  transform: scale(1.06);
+}
+.whats-fixo:hover .whats-fixo__rotulo,
+.whats-fixo:focus-visible .whats-fixo__rotulo {
+  opacity: 1;
+  transform: none;
+}
+@keyframes whats-entra {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.9);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .whats-fixo {
+    animation: none;
+  }
+}

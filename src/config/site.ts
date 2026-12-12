@@ -36,7 +36,7 @@ export const site = {
     /** URL completa, ex.: 'https://www.instagram.com/perfil-real'. Vazio = oculto. */
     instagram: '',
     /** Link completo do WhatsApp, ex.: 'https://wa.me/5571XXXXXXXXX'. Vazio = oculto. */
-    whatsapp: '',
+    whatsapp: 'https://wa.me/5571982075647?text=' + encodeURIComponent('Olá! Vim pelo site da Ganê e quero saber mais para o meu evento.'),
   },
 
   seo: {
@@ -140,6 +140,7 @@ export const site = {
     titleLines: ['Algo delicioso', 'está chegando.'],
     signature: 'Em breve em Salvador',
     instagramCta: 'Acompanhe no Instagram',
+    whatsappCta: 'Chamar no WhatsApp',
   },
 }
 
