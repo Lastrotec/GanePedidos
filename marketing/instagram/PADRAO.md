@@ -15,27 +15,23 @@ Veja `carrossel-sem-fila/padrao-da-grade.png`. As fotos dali são só exemplo.
 
 | Nome   | Cor       | Uso                                              |
 | ------ | --------- | ------------------------------------------------ |
-| Creme  | `#F5EDE3` | fundo claro                                      |
-| Areia  | `#EADCCB` | fundo de slides com tela ou foto (moldura em arco) |
-| Cacau  | `#7A4B35` | fundo escuro suave                               |
-| Destaque | `#8A5A3C` (no claro) / `#EFCFAE` (no cacau) | palavra em itálico, traços |
-| Caramelo | `#C79363` | sublinhados e brilhos                          |
-| Tinta  | `#4A3428` | texto no claro                                   |
+| Creme  | `#EFE5D8` | fundo claro                                      |
+| Cacau  | `#5E3216` | fundo escuro, palavra em destaque no creme       |
+| Noite  | `#24140C` | fundo de slides com tela ou foto                 |
+| Caramelo | `#E2B98F` / `#C79363` | destaque no cacau, sublinhados e brilhos |
+| Tinta  | `#3A2216` | texto no creme                                   |
 
 ## Tipografia (só Montserrat)
 
-- **Título:** peso 300 (fino), com a parte principal em *itálico fino* na cor de destaque. Exemplo: "Menos fila. *Mais festa.*"
-- **Chapéu:** em cima do título, em caixa alta pequena, peso 500 e bem espaçado. Exemplo: "COMO FUNCIONA".
-- **Texto de apoio:** peso 400, curto, no máximo duas linhas.
-- Nada em negrito pesado: o charme está no contraste entre fino e itálico.
+- **Título:** peso 400, com a palavra principal em **800** e na cor de destaque. Exemplo: "Menos fila. **Mais festa.**"
+- **Chapéu:** em cima do título, em caixa alta, peso 600 e bem espaçado. Exemplo: "COMO FUNCIONA".
+- **Texto de apoio:** curto, no máximo duas linhas.
 
 ## Elementos fixos
 
 - Logo Ganê pequena no topo, centralizada, com um fio e um ponto embaixo.
-- Moldura fina a 30 px da borda (como um passe-partout). Celular e fotos podem passar por cima dela.
-- Fotos em moldura de arco, com uma linha fina ao redor.
 - Rodapé discreto: `ganeeventos.com.br`. No carrossel, também a numeração (02 / 08).
-- Traços à mão em linha única e fina: copo, palito de fondue, QR, celular, sino, bandeja e brilho.
+- Traços à mão em linha única: copo, palito de fondue, QR, celular, sino, bandeja e brilho.
 - Textura leve de papel em todas as artes.
 
 ## Formato
