@@ -1949,3 +1949,30 @@
     user-select: text;
   }
 }
+
+/* ===== Garçom leva na mesa ===== */
+.gc-opcao-linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 14px 0 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+  background: var(--papel2);
+}
+.gc-opcao-linha strong {
+  display: block;
+  font-weight: 650;
+}
+.gc-opcao-linha small {
+  display: block;
+  margin-top: 2px;
+  color: var(--tinta2);
+  font-size: 0.82rem;
+}
+.gc-card__quem .gc-leva {
+  color: var(--prep);
+  font-weight: 700;
+}

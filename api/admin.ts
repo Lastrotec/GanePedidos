@@ -56,6 +56,7 @@ export async function POST(req: Request): Promise<Response> {
       existente.tema = tema
       if (typeof corpo.evento.ativo === 'boolean') existente.ativo = corpo.evento.ativo
       if (corpo.evento.pagina !== undefined) existente.pagina = validarPagina(corpo.evento.pagina)
+      if (typeof corpo.evento.naMesa === 'boolean') existente.naMesa = corpo.evento.naMesa
     } else {
       let id = slug(nome) || 'evento'
       for (let n = 2; eventos.some((e) => e.id === id); n++) id = `${slug(nome)}-${n}`

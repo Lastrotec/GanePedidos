@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Logo } from '../components/Logo'
 import { api, ErroApi } from './api'
 import { prepararSom, tocarAviso } from './aviso'
-import { chaveItens, type Evento, type LinhaPedido, type Pedido, type Produto, type StatusPedido } from './cardapio'
+import { chaveItens, levaNaMesa, type Evento, type LinhaPedido, type Pedido, type Produto, type StatusPedido } from './cardapio'
 
 /** Nome curto do item: a opção pronta, ou as escolhas principais ("Morango + Sprite"). */
 const tituloLinha = (l: LinhaPedido) => l.pronto ?? (l.detalhes.length ? l.detalhes.filter((d) => !d.startsWith('+')).join(' + ') || l.nome : l.nome)
@@ -215,10 +215,23 @@ function Quadro({ pin, onSair }: { pin: string; onSair: () => void }) {
   }
 
   const avisarWhats = async (p: Pedido) => {
-    const texto = `Oi, ${p.nome.split(' ')[0]}! Seu pedido ${p.codigo} está pronto. Retire no carrinho da Ganê.`
+    const nome = p.nome.split(' ')[0]
+    const texto = levaNaMesa(evento, p.mesa)
+      ? `Oi, ${nome}! Seu pedido ${p.codigo} está pronto e o garçom já vai levar na mesa ${p.mesa}. Bom proveito!`
+      : `Oi, ${nome}! Seu pedido ${p.codigo} está pronto. Retire no carrinho da Ganê.`
     window.open(`https://wa.me/55${p.telefone}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener')
     await api.mudar(pin, p.id, { avisadoWhats: true }).catch(() => {})
     void ler()
+  }
+
+  const alternarMesa = async () => {
+    if (!evento) return
+    try {
+      const r = await api.fila_(pin, { e: evento.id, naMesa: !evento.naMesa })
+      setEvento(r.evento)
+    } catch (e) {
+      setErro(e instanceof ErroApi ? e.message : 'Erro.')
+    }
   }
 
   const alternarPausa = async () => {
@@ -393,6 +406,7 @@ function Quadro({ pin, onSair }: { pin: string; onSair: () => void }) {
                   saindo={saindo.has(p.id)}
                   menuAberto={menu === p.id}
                   whatsAuto={whatsAuto}
+                  naMesa={levaNaMesa(evento, p.mesa)}
                   onAvancar={() => mover(p, c.proximo)}
                   onMenu={() => setMenu(menu === p.id ? null : p.id)}
                   onVoltar={c.id !== 'novo' ? () => mover(p, c.id === 'pronto' ? 'preparando' : 'novo') : undefined}
@@ -435,6 +449,12 @@ function Quadro({ pin, onSair }: { pin: string; onSair: () => void }) {
                   <strong>Cardápio do evento</strong>
                   <span>Ligar e desligar frutas e itens que acabaram</span>
                 </button>
+                {evento && (
+                  <button type="button" onClick={alternarMesa}>
+                    <strong>Garçom leva na mesa: {evento.naMesa ? 'ligado' : 'desligado'}</strong>
+                    <span>{evento.naMesa ? 'Toque para voltar à retirada no balcão' : 'Toque para levar os pedidos até a mesa'}</span>
+                  </button>
+                )}
                 <a href={eventoId ? `/qrcodes?e=${eventoId}` : '/qrcodes'} target="_blank" rel="noreferrer">
                   <strong>QR Codes das mesas</strong>
                   <span>Imprimir os QR deste evento</span>
@@ -496,6 +516,7 @@ function Cartao({
   saindo,
   menuAberto,
   whatsAuto,
+  naMesa,
   onAvancar,
   onMenu,
   onVoltar,
@@ -512,6 +533,7 @@ function Cartao({
   saindo: boolean
   menuAberto: boolean
   whatsAuto: boolean
+  naMesa: boolean
   onAvancar: () => void
   onMenu: () => void
   onVoltar?: () => void
@@ -531,7 +553,7 @@ function Cartao({
         </div>
         <p className="gc-card__quem">
           <strong>{p.nome}</strong>
-          {p.mesa && <span>Mesa {p.mesa}</span>}
+          {p.mesa && <span className={naMesa ? 'gc-leva' : undefined}>{naMesa ? `Levar à mesa ${p.mesa}` : `Mesa ${p.mesa}`}</span>}
           {unidades > 1 && <span>{unidades} itens</span>}
         </p>
         <ul className="gc-itens">
@@ -551,7 +573,7 @@ function Cartao({
           ))}
         </ul>
         <span className="gc-card__acao">
-          {col.acao}
+          {col.id === 'pronto' && naMesa ? 'Entregue na mesa' : col.acao}
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
             {col.id === 'pronto' ? (
               <path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />

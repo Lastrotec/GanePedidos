@@ -22,7 +22,7 @@ export async function GET(req: Request): Promise<Response> {
     pausado: ev.pausado || emPreparo >= limites.maxPedidosAbertos,
     motivo: ev.pausado ? 'pausado' : emPreparo >= limites.maxPedidosAbertos ? 'cheio' : null,
     emPreparo,
-    evento: { id: ev.id, nome: ev.nome, tema: ev.tema ?? 'refresh', ...(ev.pagina ? { pagina: ev.pagina } : {}) },
+    evento: { id: ev.id, nome: ev.nome, tema: ev.tema ?? 'refresh', ...(ev.pagina ? { pagina: ev.pagina } : {}), ...(ev.naMesa ? { naMesa: true } : {}) },
     produtos: cardapioAtivo(catalogo, ev.desligados),
   }
   return json(estado)
@@ -33,7 +33,7 @@ export async function POST(req: Request): Promise<Response> {
   if (bloqueio) return bloqueio
   if (!garcomAutorizado(req)) return erro('PIN inválido.', 401)
 
-  let corpo: { e?: string; pausado?: boolean; encerrar?: boolean; desligados?: unknown }
+  let corpo: { e?: string; pausado?: boolean; naMesa?: boolean; encerrar?: boolean; desligados?: unknown }
   try {
     corpo = (await req.json()) as typeof corpo
   } catch {
@@ -45,6 +45,7 @@ export async function POST(req: Request): Promise<Response> {
 
   if (corpo.encerrar) await store.encerrar(ev.id)
   if (typeof corpo.pausado === 'boolean') ev.pausado = corpo.pausado
+  if (typeof corpo.naMesa === 'boolean') ev.naMesa = corpo.naMesa
   if (Array.isArray(corpo.desligados)) {
     const validas = chavesValidas(catalogo)
     ev.desligados = [...new Set(corpo.desligados.map(String))].filter((k) => validas.has(k))

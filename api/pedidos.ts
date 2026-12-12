@@ -11,6 +11,7 @@ import {
   emAndamento,
   cardapioAtivo,
   gerarCodigo,
+  levaNaMesa,
   limites,
   limparMesa,
   limparNome,
@@ -98,10 +99,8 @@ export async function GET(req: Request): Promise<Response> {
     const p = await store.buscar(id)
     if (!p) return erro('Pedido não encontrado.', 404)
     let naFrente = 0
-    if (emAndamento(p.status)) {
-      const ativos = await store.ativos(p.evento)
-      naFrente = ativos.filter((a) => emAndamento(a.status) && a.criadoEm < p.criadoEm).length
-    }
+    const [ev, ativos] = await Promise.all([p.mesa ? acharEvento(p.evento) : Promise.resolve(null), emAndamento(p.status) ? store.ativos(p.evento) : Promise.resolve(null)])
+    if (ativos) naFrente = ativos.filter((a) => emAndamento(a.status) && a.criadoEm < p.criadoEm).length
     const publico: StatusPublico = {
       codigo: p.codigo,
       nome: p.nome,
@@ -109,6 +108,8 @@ export async function GET(req: Request): Promise<Response> {
       itens: p.itens,
       naFrente,
       avisoWhats: Boolean(p.telefone),
+      ...(p.mesa ? { mesa: p.mesa } : {}),
+      ...(levaNaMesa(ev, p.mesa) ? { naMesa: true } : {}),
     }
     return json(publico)
   }
@@ -198,7 +199,7 @@ export async function PATCH(req: Request): Promise<Response> {
       await store.atualizar(s, true)
       return erro('Outro aparelho já mudou este pedido.', 409)
     }
-    if (!p.avisadoWhats && (await avisarPronto(p))) {
+    if (!p.avisadoWhats && (await avisarPronto(p, levaNaMesa(await acharEvento(p.evento), p.mesa)))) {
       p.avisadoWhats = true
       await store.atualizar(p, true, 'pronto')
     }
@@ -224,7 +225,7 @@ export async function PATCH(req: Request): Promise<Response> {
     return json({ erro: 'Outro aparelho já mudou este pedido.', pedido: atual }, 409)
   }
   // Aviso de pronto: só quem venceu a gravação manda, então sai uma vez só.
-  if (corpo.status === 'pronto' && !p.avisadoWhats && (await avisarPronto(p))) {
+  if (corpo.status === 'pronto' && !p.avisadoWhats && (await avisarPronto(p, levaNaMesa(await acharEvento(p.evento), p.mesa)))) {
     p.avisadoWhats = true
     await store.atualizar(p, true, 'pronto')
   }

@@ -41,7 +41,7 @@ export const api = {
     chamar<{ pedidos: Pedido[]; evento: Evento; whatsAutomatico: boolean }>(`/api/pedidos?${q(e)}`, undefined, pin),
   mudar: (pin: string, id: string, corpo: { status?: StatusPedido; avisadoWhats?: boolean; sobra?: 'sobra' | 'descartado'; usarSobra?: string }) =>
     chamar<Pedido>(`/api/pedidos?id=${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(corpo) }, pin),
-  fila_: (pin: string, corpo: { e: string; pausado?: boolean; encerrar?: boolean; desligados?: string[] }) =>
+  fila_: (pin: string, corpo: { e: string; pausado?: boolean; naMesa?: boolean; encerrar?: boolean; desligados?: string[] }) =>
     chamar<{ evento: Evento }>('/api/fila', { method: 'POST', body: JSON.stringify(corpo) }, pin),
 
   // Admin

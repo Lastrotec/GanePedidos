@@ -299,7 +299,12 @@ export interface Evento {
   /** O que NÃO será servido neste evento. */
   desligados: string[]
   pagina?: PaginaEvento
+  /** Garçom leva o pedido na mesa. Desligado (padrão): o convidado retira no balcão. */
+  naMesa?: boolean
 }
+
+/** O pedido vai até a mesa? Só quando o evento usa entrega na mesa e o convidado tem mesa. */
+export const levaNaMesa = (ev: { naMesa?: boolean } | null | undefined, mesa: string | undefined) => Boolean(ev?.naMesa && mesa?.trim())
 
 export const EVENTO_PADRAO = 'padrao'
 
@@ -443,6 +448,9 @@ export interface StatusPublico {
   /** Pedidos em preparo à frente deste. */
   naFrente: number
   avisoWhats: boolean
+  mesa?: string
+  /** Garçom leva na mesa (em vez de retirar no balcão). */
+  naMesa?: boolean
 }
 
 export interface EstadoFila {
@@ -450,7 +458,7 @@ export interface EstadoFila {
   /** Por que não está aceitando: a equipe pausou, ou a fila encheu. */
   motivo?: 'pausado' | 'cheio' | null
   emPreparo: number
-  evento: { id: string; nome: string; tema: Tema; pagina?: PaginaEvento } | null
+  evento: { id: string; nome: string; tema: Tema; pagina?: PaginaEvento; naMesa?: boolean } | null
   produtos: Produto[]
 }
 

@@ -130,7 +130,7 @@ function Eventos({ pin, eventos, catalogo, setEventos, avisar, falha }: Comum & 
                 <strong>{ev.nome}</strong>
                 <small>
                   {ev.data ? new Date(ev.data + 'T12:00').toLocaleDateString('pt-BR') + ' · ' : ''}
-                  {TEMAS.find((t) => t.id === ev.tema)?.nome} · {ev.ativo ? (ev.pausado ? 'pausado' : 'recebendo pedidos') : 'desativado'}
+                  {TEMAS.find((t) => t.id === ev.tema)?.nome} · {ev.naMesa ? 'garçom leva na mesa · ' : ''}{ev.ativo ? (ev.pausado ? 'pausado' : 'recebendo pedidos') : 'desativado'}
                 </small>
               </div>
               <button type="button" className={`gc-switch${ev.ativo ? ' is-on' : ''}`} aria-label={ev.ativo ? 'Desativar' : 'Ativar'} onClick={() => salvar({ ...ev, ativo: !ev.ativo })} />
@@ -219,6 +219,7 @@ function EditarEvento({
 }) {
   const [f, setF] = useState({ nome: ev.nome, data: ev.data ?? '', tema: ev.tema })
   const [pg, setPg] = useState<PaginaEvento>(ev.pagina ?? {})
+  const [naMesa, setNaMesa] = useState(Boolean(ev.naMesa))
   const padrao = paginaPadrao(f.tema)
   const campo = (k: 'titulo' | 'destaque' | 'texto' | 'botao' | 'pronto', rotulo: string, max: number) => (
     <label className="gc-campo">
@@ -233,6 +234,14 @@ function EditarEvento({
         <input type="date" value={f.data} onChange={(e) => setF({ ...f, data: e.target.value })} aria-label="Data" />
       </div>
       <Temas valor={f.tema} onChange={(tema) => setF({ ...f, tema })} />
+
+      <div className="gc-opcao-linha">
+        <span>
+          <strong>Garçom leva na mesa</strong>
+          <small>{naMesa ? 'O garçom leva o pedido até a mesa do QR. Sem mesa, o convidado retira no balcão.' : 'Desligado: o convidado retira no balcão com o código.'}</small>
+        </span>
+        <button type="button" className={`gc-switch${naMesa ? ' is-on' : ''}`} aria-label="Garçom leva na mesa" aria-pressed={naMesa} onClick={() => setNaMesa(!naMesa)} />
+      </div>
 
       <h3 className="gc-sub">Página do convidado</h3>
       <p className="gc-editor__ajuda">Deixe em branco para usar o texto padrão (em cinza).</p>
@@ -279,7 +288,7 @@ function EditarEvento({
         <button
           type="button"
           className="gc-btn gc-btn--acento"
-          onClick={() => onSalvar({ id: ev.id, ativo: ev.ativo, nome: f.nome, data: f.data || undefined, tema: f.tema, pagina: pg })}
+          onClick={() => onSalvar({ id: ev.id, ativo: ev.ativo, nome: f.nome, data: f.data || undefined, tema: f.tema, pagina: pg, naMesa })}
         >
           Salvar evento
         </button>

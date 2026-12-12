@@ -1483,3 +1483,21 @@ html[data-tema] body {
 .lq-montar .lq-heroi:not(.lq-heroi--palco) {
   height: clamp(180px, 30svh, 236px);
 }
+
+/* ---------- Entrega na mesa ---------- */
+.lq-entrega {
+  margin: 0 0 12px;
+  text-align: center;
+  font-size: 0.86rem;
+  color: var(--txt2);
+}
+.lq-campo--mesa {
+  margin: 10px 0 12px;
+  border-radius: 18px;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.lq-campo--mesa small {
+  font-size: 0.74rem;
+  color: var(--txt3);
+}

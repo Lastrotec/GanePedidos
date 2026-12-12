@@ -154,6 +154,7 @@ export function Convidado() {
         perfil={perfil}
         eventoId={fila.evento.id}
         mesa={mesa}
+        naMesa={Boolean(fila.evento.naMesa)}
         onRemover={(i) => setSacola((s) => s.filter((_, j) => j !== i))}
         onMais={() => setTela('montar')}
         onEditarPerfil={() => setTela('entrada')}
@@ -385,7 +386,7 @@ function Buscar({ eventoId, telefone, onAchou, onVoltar }: { eventoId: string; t
             {res.map((p) => (
               <button key={p.id} type="button" className="lq-linha" onClick={() => onAchou(p.id, limparTelefone(tel))}>
                 <strong className="lq-mono">{p.codigo}</strong>
-                <span>{p.status === 'pronto' ? 'Pronto para retirar' : 'Em preparo'}</span>
+                <span>{p.status === 'pronto' ? 'Pronto' : 'Em preparo'}</span>
                 <Seta />
               </button>
             ))}
@@ -796,6 +797,7 @@ function Revisar({
   perfil,
   eventoId,
   mesa,
+  naMesa,
   onRemover,
   onMais,
   onEditarPerfil,
@@ -807,6 +809,7 @@ function Revisar({
   perfil: Perfil
   eventoId: string
   mesa: string
+  naMesa: boolean
   onRemover: (i: number) => void
   onMais: () => void
   onEditarPerfil: () => void
@@ -819,6 +822,8 @@ function Revisar({
   const [pedirDados] = useState(() => !nomeValido(perfil.nome) || !telefoneValido(perfil.telefone))
   const [nome, setNome] = useState(perfil.nome)
   const [tel, setTel] = useState(formatarTelefone(perfil.telefone))
+  // Entrega na mesa sem mesa no link (QR único): o convidado diz a mesa, se tiver
+  const [mesaDigitada, setMesaDigitada] = useState('')
   // Trava contra toque duplo: o segundo toque chega antes do botão desabilitar.
   const travado = useRef(false)
 
@@ -838,7 +843,7 @@ function Revisar({
     setEnviando(true)
     prepararSom()
     try {
-      const r = await api.criar({ e: eventoId, nome: quem.nome, telefone: quem.telefone, mesa, itens: sacola })
+      const r = await api.criar({ e: eventoId, nome: quem.nome, telefone: quem.telefone, mesa: mesa || mesaDigitada.trim(), itens: sacola })
       onEnviado(r.id)
     } catch (e) {
       setErro(e instanceof ErroApi ? e.message : 'Algo deu errado. Tente de novo.')
@@ -926,6 +931,16 @@ function Revisar({
             <em>Editar</em>
           </button>
         )}
+        {naMesa &&
+          (mesa ? (
+            <p className="lq-entrega">O garçom leva na mesa {mesa}.</p>
+          ) : (
+            <label className="lq-campo lq-campo--mesa">
+              <span>Mesa</span>
+              <input value={mesaDigitada} onChange={(e) => setMesaDigitada(e.target.value.slice(0, 12))} inputMode="numeric" placeholder="Número da mesa" />
+              <small>{mesaDigitada.trim() ? 'O garçom leva na sua mesa.' : 'Sem mesa? Você retira no balcão.'}</small>
+            </label>
+          ))}
         {erro && <p className="lq-erro">{erro}</p>}
         <button className="lq-btn" type="button" disabled={enviando || !sacola.length} onClick={enviar}>
           {enviando ? 'Enviando…' : 'Enviar pedido'}
@@ -997,13 +1012,13 @@ function Acompanhar({ id, telefone, fundo, msgPronto, onNovo }: { id: string; te
     let alt = false
     const t = window.setInterval(() => {
       alt = !alt
-      document.title = alt ? 'Seu pedido está pronto!' : `Retire o pedido ${p.codigo}`
+      document.title = alt ? 'Seu pedido está pronto!' : p.naMesa ? `Pedido ${p.codigo} a caminho` : `Retire o pedido ${p.codigo}`
     }, 1500)
     return () => {
       window.clearInterval(t)
       document.title = original
     }
-  }, [p?.status, p?.codigo])
+  }, [p?.status, p?.codigo, p?.naMesa])
 
   if (!p) return <div className="lq-carregando">{erro || <span className="lq-gira" />}</div>
 
@@ -1053,9 +1068,13 @@ function Acompanhar({ id, telefone, fundo, msgPronto, onNovo }: { id: string; te
       )}
 
       <section className="lq-vidro lq-status">
-        <p className="lq-sobre">{pronto ? 'Pronto para retirar' : `Olá, ${primeiroNome(p.nome)}`}</p>
+        <p className="lq-sobre">{pronto ? (p.naMesa ? `A caminho da mesa ${p.mesa}` : 'Pronto para retirar') : `Olá, ${primeiroNome(p.nome)}`}</p>
         <h1 className="lq-titulo">
-          {pronto ? (
+          {pronto && p.naMesa ? (
+            <>
+              Está pronto, <em>já vai até você.</em>
+            </>
+          ) : pronto ? (
             <>
               Pode buscar, <em>está pronto.</em>
             </>
@@ -1091,7 +1110,7 @@ function Acompanhar({ id, telefone, fundo, msgPronto, onNovo }: { id: string; te
         </ol>
 
         <p className="lq-texto lq-destaque">
-          {pronto ? msgPronto : p.naFrente === 0 ? 'Você é o próximo.' : `${p.naFrente} ${p.naFrente === 1 ? 'pedido' : 'pedidos'} na sua frente.`}
+          {pronto ? (p.naMesa ? `O garçom leva na mesa ${p.mesa}. Pode ficar à vontade.` : msgPronto) : p.naFrente === 0 ? 'Você é o próximo.' : `${p.naFrente} ${p.naFrente === 1 ? 'pedido' : 'pedidos'} na sua frente.`}
         </p>
       </section>
 
