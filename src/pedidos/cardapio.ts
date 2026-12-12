@@ -407,6 +407,22 @@ export interface LinhaPedido {
 }
 
 /**
+ * O que foi pedido, numa linha curta para o aviso do WhatsApp:
+ * "Aroska sem álcool (Morango e Sprite)", "2x Fondue no palito (Morango, Kiwi e Uva) e Copinho de frutas (Tropical)".
+ */
+export function descreverParaAviso(itens: LinhaPedido[]): string {
+  const e = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}` : (xs[0] ?? ''))
+  const linhas = itens.map((l) => {
+    const sabor = l.pronto ?? e(l.detalhes.filter((d) => !d.startsWith('+')))
+    return `${l.qtd > 1 ? `${l.qtd}x ` : ''}${l.nome}${sabor ? ` (${sabor})` : ''}`
+  })
+  const texto = e(linhas).replace(/\s+/g, ' ').trim()
+  if (texto && texto.length <= 160) return texto
+  const total = itens.reduce((s, l) => s + l.qtd, 0)
+  return `${total} ${total === 1 ? 'item' : 'itens'}`
+}
+
+/**
  * Cancelamento pelo convidado:
  *  cancelou   ainda não tinha começado (some da fila)
  *  pendente   já estava em preparo/pronto: o garçom decide reaproveitar ou descartar

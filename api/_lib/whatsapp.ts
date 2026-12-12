@@ -3,9 +3,11 @@
  *
  * Uma mensagem por pedido (cada uma tem custo), só quando fica pronto:
  *  1. Retirada no balcão → modelo WHATSAPP_TEMPLATE (padrão: pedido_pronto)
- *     "Oi, {{1}}! Seu pedido {{2}} está pronto. Retire no carrinho da Ganê com o código."
+ *     "Olá, *{{1}}*! Seu pedido de *{{2}}* está pronto. Mostre o código *{{3}}* no carrinho da Ganê."
+ *     {{1}} nome · {{2}} o que pediu · {{3}} código
  *  2. Garçom leva na mesa → modelo WHATSAPP_TEMPLATE_MESA (padrão: pedido_na_mesa)
- *     "Oi, {{1}}! Seu pedido {{2}} está pronto e o garçom já vai levar na mesa {{3}}. Bom proveito!"
+ *     "Olá, *{{1}}*! Seu pedido de *{{2}}* está pronto e o garçom já vai levar na mesa {{3}}. Bom proveito!"
+ *     {{1}} nome · {{2}} o que pediu · {{3}} mesa
  *
  * Dois jeitos de enviar (Vercel → Settings → Environment Variables):
  *
@@ -24,7 +26,7 @@
  * Os modelos precisam estar aprovados na Meta (categoria Utilidade, idioma pt_BR).
  * Se o envio falhar, o painel do garçom mostra o botão para avisar manualmente.
  */
-import type { Pedido } from '../../src/pedidos/cardapio.js'
+import { descreverParaAviso, type Pedido } from '../../src/pedidos/cardapio.js'
 
 const TOKEN = process.env.WHATSAPP_TOKEN
 const PHONE_ID = process.env.WHATSAPP_PHONE_ID
@@ -101,15 +103,21 @@ async function mandar(telefone: string, modelo: string, parametros: string[]): P
   }
 }
 
-async function enviar(p: Pedido, modelo: string, extras: string[] = []): Promise<boolean> {
+async function enviar(p: Pedido, modelo: string, parametros: string[]): Promise<boolean> {
   if (!whatsAutomatico || !p.telefone) return false
-  return (await mandar(p.telefone, modelo, [p.nome.split(' ')[0], p.codigo, ...extras])).ok
+  return (await mandar(p.telefone, modelo, parametros)).ok
 }
+
+const EXEMPLO = 'Aroska sem álcool (Morango e Sprite)'
 
 /** Teste pelo /admin: manda um modelo com dados de exemplo e diz o que a Meta respondeu. */
 export function testarWhats(telefone: string, tipo: 'pronto' | 'mesa'): Promise<Resultado> {
-  if (tipo === 'mesa') return mandar(telefone, MODELO_MESA, ['Teste', 'ABC', '4'])
-  return mandar(telefone, MODELO_PRONTO, ['Teste', 'ABC'])
+  if (tipo === 'mesa') return mandar(telefone, MODELO_MESA, ['Teste', EXEMPLO, '4'])
+  return mandar(telefone, MODELO_PRONTO, ['Teste', EXEMPLO, 'ABC'])
 }
 
-export const avisarPronto = (p: Pedido, naMesa = false) => (naMesa ? enviar(p, MODELO_MESA, [p.mesa]) : enviar(p, MODELO_PRONTO))
+export function avisarPronto(p: Pedido, naMesa = false) {
+  const nome = p.nome.split(' ')[0]
+  const pedido = descreverParaAviso(p.itens)
+  return naMesa ? enviar(p, MODELO_MESA, [nome, pedido, p.mesa]) : enviar(p, MODELO_PRONTO, [nome, pedido, p.codigo])
+}

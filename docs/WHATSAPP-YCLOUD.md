@@ -45,15 +45,19 @@ Para cada modelo:
 
 **`pedido_pronto`**
 ```
-Oi, {{1}}! Seu pedido {{2}} está pronto. Retire no carrinho da Ganê com o código.
+Olá, *{{1}}*!
+Seu pedido de *{{2}}* está pronto.
+Mostre o código *{{3}}* no carrinho da Ganê.
 ```
-Exemplos: {{1}} = `Marina`, {{2}} = `VWQ`
+Exemplos: {{1}} = `Marina`, {{2}} = `Aroska sem álcool (Morango e Sprite)`, {{3}} = `VWQ`
+
+O negrito sai dos asteriscos: selecione a variável e toque no **B** do editor (ou digite os `*` em volta).
 
 **`pedido_na_mesa`** (só se for usar a opção "Garçom leva na mesa")
 ```
-Oi, {{1}}! Seu pedido {{2}} está pronto e o garçom já vai levar na mesa {{3}}. Bom proveito!
+Olá, *{{1}}*! Seu pedido de *{{2}}* está pronto e o garçom já vai levar na mesa {{3}}. Bom proveito!
 ```
-Exemplos: {{1}} = `Marina`, {{2}} = `VWQ`, {{3}} = `4`
+Exemplos: {{1}} = `Marina`, {{2}} = `Aroska sem álcool (Morango e Sprite)`, {{3}} = `4`
 
 Espere aparecerem como **Approved** (Aprovado). Leva de minutos a algumas horas.
 

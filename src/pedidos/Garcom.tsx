@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Logo } from '../components/Logo'
 import { api, ErroApi } from './api'
 import { prepararSom, tocarAviso } from './aviso'
-import { chaveItens, levaNaMesa, type Evento, type LinhaPedido, type Pedido, type Produto, type StatusPedido } from './cardapio'
+import { chaveItens, descreverParaAviso, levaNaMesa, type Evento, type LinhaPedido, type Pedido, type Produto, type StatusPedido } from './cardapio'
 
 /** Nome curto do item: a opção pronta, ou as escolhas principais ("Morango + Sprite"). */
 const tituloLinha = (l: LinhaPedido) => l.pronto ?? (l.detalhes.length ? l.detalhes.filter((d) => !d.startsWith('+')).join(' + ') || l.nome : l.nome)
@@ -216,9 +216,10 @@ function Quadro({ pin, onSair }: { pin: string; onSair: () => void }) {
 
   const avisarWhats = async (p: Pedido) => {
     const nome = p.nome.split(' ')[0]
+    const pedido = descreverParaAviso(p.itens)
     const texto = levaNaMesa(evento, p.mesa)
-      ? `Oi, ${nome}! Seu pedido ${p.codigo} está pronto e o garçom já vai levar na mesa ${p.mesa}. Bom proveito!`
-      : `Oi, ${nome}! Seu pedido ${p.codigo} está pronto. Retire no carrinho da Ganê.`
+      ? `Olá, *${nome}*! Seu pedido de *${pedido}* está pronto e o garçom já vai levar na mesa ${p.mesa}. Bom proveito!`
+      : `Olá, *${nome}*! Seu pedido de *${pedido}* está pronto. Mostre o código *${p.codigo}* no carrinho da Ganê.`
     window.open(`https://wa.me/55${p.telefone}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener')
     await api.mudar(pin, p.id, { avisadoWhats: true }).catch(() => {})
     void ler()

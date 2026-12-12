@@ -81,20 +81,24 @@ O WhatsApp só deixa uma empresa mandar a primeira mensagem usando **modelos apr
 
 **Modelo 1: `pedido_pronto`**
 ```
-Oi, {{1}}! Seu pedido {{2}} está pronto. Retire no carrinho da Ganê com o código.
+Olá, *{{1}}*!
+Seu pedido de *{{2}}* está pronto.
+Mostre o código *{{3}}* no carrinho da Ganê.
 ```
-Amostras: {{1}} = `Marina`, {{2}} = `VWQ`
+Amostras: {{1}} = `Marina`, {{2}} = `Aroska sem álcool (Morango e Sprite)`, {{3}} = `VWQ`
+
+O negrito sai dos asteriscos: selecione a variável e toque no **B** do editor (ou digite os `*` em volta).
 
 **Modelo 2: `pedido_na_mesa`** (usado quando a opção "Garçom leva na mesa" está ligada no evento)
 ```
-Oi, {{1}}! Seu pedido {{2}} está pronto e o garçom já vai levar na mesa {{3}}. Bom proveito!
+Olá, *{{1}}*! Seu pedido de *{{2}}* está pronto e o garçom já vai levar na mesa {{3}}. Bom proveito!
 ```
-Amostras: {{1}} = `Marina`, {{2}} = `VWQ`, {{3}} = `4`
+Amostras: {{1}} = `Marina`, {{2}} = `Aroska sem álcool (Morango e Sprite)`, {{3}} = `4`
 
 Cada modelo fica **Aprovado** (verde) em minutos ou em algumas horas.
 
 **Não altere:**
-- o texto: o sistema manda o nome no {{1}}, o código no {{2}} e a mesa no {{3}};
+- o texto: o sistema manda o nome no {{1}}, o que foi pedido no {{2}} e, no {{3}}, o código (balcão) ou a mesa;
 - os nomes `pedido_pronto` e `pedido_na_mesa`.
 
 ## Passo 6. Gerar o token permanente
