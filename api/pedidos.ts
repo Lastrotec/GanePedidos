@@ -12,7 +12,11 @@ import {
   cardapioAtivo,
   gerarCodigo,
   limites,
+  limparMesa,
+  limparNome,
   limparTelefone,
+  nomeValido,
+  AVISO_TELEFONE,
   telefoneValido,
   validarItens,
   type Pedido,
@@ -22,12 +26,6 @@ import {
 import { erro, garcomAutorizado, json, semBanco } from './_lib/http.js'
 import { acharEvento, store } from './_lib/store.js'
 import { avisarPronto, avisarRecebido, whatsAutomatico } from './_lib/whatsapp.js'
-
-const limpar = (v: unknown, max: number) =>
-  String(v ?? '')
-    .replace(/[\u0000-\u001f<>]/g, '')
-    .trim()
-    .slice(0, max)
 
 function novoId(): string {
   const b = new Uint8Array(12)
@@ -46,11 +44,11 @@ export async function POST(req: Request): Promise<Response> {
     return erro('Pedido inválido.')
   }
 
-  const nome = limpar(corpo.nome, 30)
+  const nome = limparNome(corpo.nome)
   const telefone = limparTelefone(corpo.telefone)
-  const mesa = limpar(corpo.mesa, 12)
-  if (!nome) return erro('Informe seu nome.')
-  if (!telefoneValido(telefone)) return erro('Confira seu WhatsApp com DDD.')
+  const mesa = limparMesa(corpo.mesa)
+  if (!nomeValido(nome)) return erro('Informe seu nome.')
+  if (!telefoneValido(telefone)) return erro(AVISO_TELEFONE)
 
   const eId = typeof corpo.e === 'string' ? corpo.e : null
   const [ev, catalogo, adiantados] = await Promise.all([acharEvento(eId), store.catalogo(), eId ? store.ativos(eId) : Promise.resolve(null)])
@@ -119,7 +117,7 @@ export async function GET(req: Request): Promise<Response> {
   const tel = url.searchParams.get('tel')
   if (tel !== null) {
     const t = limparTelefone(tel)
-    if (!telefoneValido(t)) return erro('Confira seu WhatsApp com DDD.')
+    if (!telefoneValido(t)) return erro(AVISO_TELEFONE)
     const ev = await acharEvento(url.searchParams.get('e'))
     if (!ev) return json({ pedidos: [] })
     const meus = (await store.ativos(ev.id)).filter((p) => p.telefone === t && p.status !== 'cancelado')

@@ -461,10 +461,90 @@ export function gerarCodigo(): string {
   return Array.from(b, (n) => LETRAS_CODIGO[n % LETRAS_CODIGO.length]).join('')
 }
 
-export function limparTelefone(v: unknown): string {
-  return String(v ?? '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '')
+/* ---------------------- Limpeza de textos e contatos --------------------- */
+
+const INVISIVEIS = /[\u0000-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g
+const EMOJI = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}\uFE0E\uFE0F\u20E3]/gu
+
+/** Uma linha de texto limpa: sem caracteres invisíveis, emojis ou < >, espaços únicos. */
+export function limparTexto(v: unknown, max: number): string {
+  const s = String(v ?? '')
+    .normalize('NFC')
+    .replace(INVISIVEIS, ' ')
+    .replace(EMOJI, '')
+    .replace(/<[^<>]*>/g, ' ')
+    .replace(/[<>]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return Array.from(s).slice(0, max).join('').trim()
 }
-export const telefoneValido = (t: string) => /^[1-9]{2}9?\d{8}$/.test(t)
+
+const PARTICULAS = new Set(['da', 'de', 'do', 'das', 'dos', 'e', 'di', 'du', 'del'])
+const maiuscula = (p: string) => p.replace(/(^|[-'])(\p{L})/gu, (_, a: string, b: string) => a + b.toLocaleUpperCase('pt-BR'))
+
+/** Nome no padrão "Maria da Silva": só letras, maiúsculas certas, até 30 caracteres. */
+export function limparNome(v: unknown): string {
+  const palavras = limparTexto(v, 80)
+    .replace(/[’`´]/g, "'")
+    .replace(/[^\p{L}\p{M}' -]/gu, ' ')
+    .replace(/(['-])['-]+/g, '$1')
+    .split(' ')
+    .map((p) => p.replace(/^['-]+|['-]+$/g, ''))
+    .filter(Boolean)
+    .map((p, i) => {
+      const min = p.toLocaleLowerCase('pt-BR')
+      return i > 0 && PARTICULAS.has(min) ? min : maiuscula(min)
+    })
+  let nome = ''
+  for (const p of palavras) {
+    if ((nome ? nome.length + 1 : 0) + p.length > 30) break
+    nome = nome ? `${nome} ${p}` : p
+  }
+  if (!nome && palavras[0]) nome = palavras[0].slice(0, 30)
+  return nome.replace(/ (da|de|do|das|dos|e|di|du|del)$/, '')
+}
+export const nomeValido = (n: string) => (n.match(/\p{L}/gu)?.length ?? 0) >= 2
+
+/** Mesa curta e em maiúsculas, sem a palavra "mesa": "mesa 4" vira "4". */
+export function limparMesa(v: unknown): string {
+  return limparTexto(v, 30)
+    .replace(/^mesa\s*/i, '')
+    .replace(/[^\p{L}\p{N} -]/gu, '')
+    .trim()
+    .slice(0, 12)
+    .toLocaleUpperCase('pt-BR')
+}
+
+const DDDS = new Set(
+  '11 12 13 14 15 16 17 18 19 21 22 24 27 28 31 32 33 34 35 37 38 41 42 43 44 45 46 47 48 49 51 53 54 55 61 62 63 64 65 66 67 68 69 71 73 74 75 77 79 81 82 83 84 85 86 87 88 89 91 92 93 94 95 96 97 98 99'.split(' '),
+)
+
+/**
+ * Celular no padrão DDD + 9 dígitos (11 números, sem o 55).
+ * Aceita +55, 0 na frente, código de operadora e o formato antigo sem o 9.
+ */
+export function limparTelefone(v: unknown): string {
+  let d = String(v ?? '').replace(/\D/g, '')
+  if (d.length >= 12 && d.startsWith('55')) d = d.slice(2)
+  d = d.replace(/^0+/, '')
+  if (d.length === 13) d = d.slice(2)
+  if (d.length === 10 && /[6-9]/.test(d[2])) d = `${d.slice(0, 2)}9${d.slice(2)}`
+  return d
+}
+export const telefoneValido = (t: string) =>
+  /^\d{11}$/.test(t) && DDDS.has(t.slice(0, 2)) && t[2] === '9' && !/^(\d)\1+$/.test(t.slice(3))
+/** Máscara enquanto digita; quem cola com +55 vê o número como colou até sair do campo. */
+export function mascaraTelefone(v: string): string {
+  const d = v.replace(/\D/g, '')
+  if (v.trim().startsWith('+') || d.length > 11) return v.replace(/[^\d+()\s-]/g, '').slice(0, 22)
+  return formatarTelefone(d)
+}
+/** Ao sair do campo: se o número é válido, mostra no padrão (71) 99999-9999. */
+export function ajustarTelefone(v: string): string {
+  const t = limparTelefone(v)
+  return telefoneValido(t) ? formatarTelefone(t) : v
+}
+export const AVISO_TELEFONE = 'Use um celular com DDD, ex.: (71) 99999-9999.'
 
 export function formatarTelefone(t: string): string {
   const d = t.replace(/\D/g, '').slice(0, 11)
@@ -546,11 +626,7 @@ export function validarItens(entrada: unknown, ativos: Produto[]): LinhaPedido[]
 
 /* ------------------------ Validação do catálogo ------------------------- */
 
-const txt = (v: unknown, max: number) =>
-  String(v ?? '')
-    .replace(/[\u0000-\u001f<>]/g, '')
-    .trim()
-    .slice(0, max)
+const txt = limparTexto
 const idOk = (v: unknown) => typeof v === 'string' && /^[a-z0-9][a-z0-9-]{0,39}$/.test(v)
 const imgOk = (v: unknown) => typeof v === 'string' && (/^\/[\w\-./]+$/.test(v) || /^https:\/\/[\w.-]+\.supabase\.co\/storage\/v1\/object\/public\/[\w\-./%]+$/.test(v))
 const corOk = (v: unknown) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)

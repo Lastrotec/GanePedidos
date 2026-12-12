@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Logo } from '../components/Logo'
 import { api, ErroApi } from './api'
 import { gruposAroska, paginaPadrao, slug, TEMAS, type Efeito, type Evento, type Grupo, type Opcao, type PaginaEvento, type Pedido, type Produto, type Pronto, type Tema, type TipoGrupo } from './cardapio'
@@ -248,7 +249,7 @@ function EditarEvento({
         </div>
         <div className="gc-pagina-ev__foto">
           <span>Foto de fundo</span>
-          <Imagem pin={pin} src={pg.fundo ?? padrao.fundo} falha={falha} onChange={(url) => setPg({ ...pg, fundo: url })} />
+          <Imagem pin={pin} recorte={false} src={pg.fundo ?? padrao.fundo} falha={falha} onChange={(url) => setPg({ ...pg, fundo: url })} />
           {pg.fundo && (
             <button type="button" className="gc-mini" onClick={() => setPg({ ...pg, fundo: undefined })}>
               Usar foto padrão
@@ -303,44 +304,117 @@ const TIPOS: { id: TipoGrupo; nome: string }[] = [
   { id: 'extra', nome: 'Adicionais' },
 ]
 
-/** Reduz a imagem no navegador (até 800 px, WebP com transparência) antes de enviar. */
-async function prepararImagem(arquivo: File): Promise<Blob> {
-  const bmp = await createImageBitmap(arquivo)
-  const escala = Math.min(1, 800 / Math.max(bmp.width, bmp.height))
-  const c = document.createElement('canvas')
-  c.width = Math.round(bmp.width * escala)
-  c.height = Math.round(bmp.height * escala)
-  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height)
-  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/webp', 0.86))
-  if (blob && blob.type === 'image/webp') return blob
-  return new Promise<Blob>((r, x) => c.toBlob((b) => (b ? r(b) : x(new Error('imagem'))), 'image/png'))
-}
+type Envio = { arquivo: File; previa: string; transparente: boolean; recortada?: Blob; previaRecorte?: string; etapa: 'escolher' | 'recortando' | 'ver' | 'enviando'; erro?: string }
 
-function Imagem({ pin, src, onChange, falha }: { pin: string; src?: string; onChange: (url: string) => void; falha: (e: unknown) => void }) {
+/**
+ * Botão de imagem do cardápio. Ao escolher um arquivo, pergunta se é para
+ * remover o fundo (feito no próprio navegador) ou enviar como está.
+ */
+function Imagem({ pin, src, onChange, falha, recorte = true }: { pin: string; src?: string; onChange: (url: string) => void; falha: (e: unknown) => void; recorte?: boolean }) {
   const [enviando, setEnviando] = useState(false)
+  const [envio, setEnvio] = useState<Envio | null>(null)
+
+  const fechar = () => {
+    if (envio) {
+      URL.revokeObjectURL(envio.previa)
+      if (envio.previaRecorte) URL.revokeObjectURL(envio.previaRecorte)
+    }
+    setEnvio(null)
+  }
+
+  const enviar = async (blob: Blob, preparar: boolean) => {
+    setEnviando(true)
+    setEnvio((e) => (e ? { ...e, etapa: 'enviando', erro: undefined } : e))
+    try {
+      const { prepararImagem } = await import('./recorte')
+      const { url } = await api.upload(pin, preparar ? await prepararImagem(blob) : blob)
+      onChange(url)
+      fechar()
+    } catch (err) {
+      if (envio) setEnvio((e) => (e ? { ...e, etapa: e.recortada ? 'ver' : 'escolher' } : e))
+      falha(err)
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  const recortar = async () => {
+    if (!envio) return
+    setEnvio({ ...envio, etapa: 'recortando', erro: undefined })
+    try {
+      const { removerFundo } = await import('./recorte')
+      const blob = await removerFundo(envio.arquivo)
+      setEnvio((e) => (e ? { ...e, etapa: 'ver', recortada: blob, previaRecorte: URL.createObjectURL(blob) } : e))
+    } catch {
+      setEnvio((e) => (e ? { ...e, etapa: 'escolher', erro: 'Não foi possível remover o fundo neste aparelho. Envie a imagem já sem fundo.' } : e))
+    }
+  }
+
+  const modal =
+    envio &&
+    createPortal(
+      <div className="gc-recorte" role="dialog" aria-modal="true" aria-label="Enviar imagem">
+        <div className="gc-recorte__caixa">
+          <div className={`gc-recorte__previa${envio.etapa === 'recortando' ? ' is-recortando' : ''}`}>
+            <img src={envio.previaRecorte ?? envio.previa} alt="" />
+          </div>
+          {envio.etapa === 'recortando' ? (
+            <p className="gc-recorte__texto">Removendo o fundo… Na primeira vez demora um pouco mais.</p>
+          ) : envio.etapa === 'ver' || (envio.etapa === 'enviando' && envio.recortada) ? (
+            <>
+              <p className="gc-recorte__texto">Ficou bom?</p>
+              <div className="gc-recorte__acoes">
+                <button type="button" className="gc-btn gc-btn--escuro" disabled={envio.etapa === 'enviando'} onClick={() => void enviar(envio.recortada!, false)}>
+                  {envio.etapa === 'enviando' ? 'Enviando…' : 'Usar sem fundo'}
+                </button>
+                <button type="button" className="gc-btn" disabled={envio.etapa === 'enviando'} onClick={() => void enviar(envio.arquivo, true)}>
+                  Usar a original
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="gc-recorte__texto">{envio.transparente ? 'Esta imagem já está sem fundo.' : 'Quer tirar o fundo desta imagem?'}</p>
+              {envio.erro && <p className="gc-recorte__erro">{envio.erro}</p>}
+              <div className="gc-recorte__acoes">
+                <button type="button" className={`gc-btn${envio.transparente ? '' : ' gc-btn--escuro'}`} disabled={envio.etapa === 'enviando'} onClick={() => void recortar()}>
+                  Remover fundo
+                </button>
+                <button type="button" className={`gc-btn${envio.transparente ? ' gc-btn--escuro' : ''}`} disabled={envio.etapa === 'enviando'} onClick={() => void enviar(envio.arquivo, true)}>
+                  {envio.etapa === 'enviando' ? 'Enviando…' : 'Já está sem fundo'}
+                </button>
+              </div>
+            </>
+          )}
+          <button type="button" className="gc-recorte__cancelar" disabled={envio.etapa === 'enviando'} onClick={fechar}>
+            Cancelar
+          </button>
+        </div>
+      </div>,
+      document.querySelector('.gc') ?? document.body,
+    )
+
   return (
-    <label className={`gc-img${enviando ? ' is-enviando' : ''}`} title="Trocar imagem (PNG sem fundo fica melhor)">
-      {src ? <img src={src} alt="" /> : <span>+ PNG</span>}
-      <input
-        type="file"
-        accept="image/png,image/webp,image/jpeg"
-        hidden
-        onChange={async (e) => {
-          const arq = e.target.files?.[0]
-          e.target.value = ''
-          if (!arq) return
-          setEnviando(true)
-          try {
-            const { url } = await api.upload(pin, await prepararImagem(arq))
-            onChange(url)
-          } catch (err) {
-            falha(err)
-          } finally {
-            setEnviando(false)
-          }
-        }}
-      />
-    </label>
+    <>
+      <label className={`gc-img${enviando ? ' is-enviando' : ''}`} title={recorte ? 'Trocar imagem (dá para remover o fundo)' : 'Trocar imagem'}>
+        {src ? <img src={src} alt="" /> : <span>+ PNG</span>}
+        <input
+          type="file"
+          accept="image/png,image/webp,image/jpeg"
+          hidden
+          onChange={async (e) => {
+            const arq = e.target.files?.[0]
+            e.target.value = ''
+            if (!arq) return
+            if (!recorte) return void enviar(arq, true)
+            const { temTransparencia } = await import('./recorte')
+            const transparente = await temTransparencia(arq).catch(() => false)
+            setEnvio({ arquivo: arq, previa: URL.createObjectURL(arq), transparente, etapa: 'escolher' })
+          }}
+        />
+      </label>
+      {modal}
+    </>
   )
 }
 

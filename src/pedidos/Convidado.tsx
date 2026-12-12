@@ -5,7 +5,12 @@ import { prepararSom, tocarAviso } from './aviso'
 import {
   descreverEscolhas,
   emAndamento,
+  ajustarTelefone,
+  AVISO_TELEFONE,
   formatarTelefone,
+  limparNome,
+  mascaraTelefone,
+  nomeValido,
   limites,
   limparTelefone,
   paginaPadrao,
@@ -232,7 +237,8 @@ function Entrada({
   const [tel, setTel] = useState(formatarTelefone(perfil.telefone))
   const [tocado, setTocado] = useState(false)
   const telLimpo = limparTelefone(tel)
-  const ok = nome.trim().length >= 2 && telefoneValido(telLimpo)
+  const nomeLimpo = limparNome(nome)
+  const ok = nomeValido(nomeLimpo) && telefoneValido(telLimpo)
 
   return (
     <main className="lq-entrada">
@@ -256,19 +262,37 @@ function Entrada({
           onSubmit={(e) => {
             e.preventDefault()
             setTocado(true)
-            if (ok) onContinuar({ nome: nome.trim(), telefone: telLimpo })
+            setNome(nomeLimpo)
+            setTel(ajustarTelefone(tel))
+            if (ok) onContinuar({ nome: nomeLimpo, telefone: telLimpo })
           }}
         >
           <div className="lq-campos">
-            <label className={`lq-campo${tocado && nome.trim().length < 2 ? ' is-erro' : ''}`}>
+            <label className={`lq-campo${tocado && !nomeValido(nomeLimpo) ? ' is-erro' : ''}`}>
               <span>Nome</span>
-              <input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={30} autoComplete="given-name" placeholder="Seu primeiro nome" />
+              <input
+                value={nome}
+                onChange={(e) => setNome(e.target.value)}
+                onBlur={() => nome.trim() && setNome(nomeLimpo)}
+                maxLength={40}
+                autoComplete="given-name"
+                autoCapitalize="words"
+                placeholder="Seu primeiro nome"
+              />
             </label>
             <label className={`lq-campo${tocado && !telefoneValido(telLimpo) ? ' is-erro' : ''}`}>
               <span>WhatsApp</span>
-              <input value={tel} onChange={(e) => setTel(formatarTelefone(e.target.value))} inputMode="tel" autoComplete="tel-national" placeholder="(71) 99999-9999" />
+              <input
+                value={tel}
+                onChange={(e) => setTel(mascaraTelefone(e.target.value))}
+                onBlur={() => setTel(ajustarTelefone(tel))}
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder="(71) 99999-9999"
+              />
             </label>
           </div>
+          {tocado && !telefoneValido(telLimpo) && <p className="lq-erro">{AVISO_TELEFONE}</p>}
           <button className="lq-btn" type="submit" disabled={fila.pausado}>
             {fila.motivo === 'pausado' ? 'Pedidos pausados no momento' : fila.pausado ? 'Muitos pedidos agora, aguarde' : pagina.botao}
             {!fila.pausado && <Seta />}
@@ -325,7 +349,15 @@ function Buscar({ eventoId, telefone, onAchou, onVoltar }: { eventoId: string; t
           <div className="lq-campos">
             <label className="lq-campo">
               <span>WhatsApp</span>
-              <input value={tel} onChange={(e) => setTel(formatarTelefone(e.target.value))} inputMode="tel" placeholder="(71) 99999-9999" autoFocus />
+              <input
+                value={tel}
+                onChange={(e) => setTel(mascaraTelefone(e.target.value))}
+                onBlur={() => setTel(ajustarTelefone(tel))}
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder="(71) 99999-9999"
+                autoFocus
+              />
             </label>
           </div>
           {erro && <p className="lq-erro">{erro}</p>}

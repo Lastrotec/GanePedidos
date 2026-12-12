@@ -8,7 +8,7 @@
  *   POST { acao: 'apagarTudo', confirmar: 'APAGAR' }  zera todos os pedidos
  *   GET  ?relatorio=<evento>              todos os pedidos do evento, para a planilha
  */
-import { EVENTO_PADRAO, novoEvento, slug, TEMAS, validarCatalogo, validarPagina, type Evento, type Tema } from '../src/pedidos/cardapio.js'
+import { EVENTO_PADRAO, limparTexto, novoEvento, slug, TEMAS, validarCatalogo, validarPagina, type Evento, type Tema } from '../src/pedidos/cardapio.js'
 import { erro, garcomAutorizado, json, semBanco } from './_lib/http.js'
 import { store } from './_lib/store.js'
 
@@ -45,7 +45,7 @@ export async function POST(req: Request): Promise<Response> {
   const [eventos, catalogo] = await Promise.all([store.eventos(), store.catalogo()])
 
   if (corpo.acao === 'evento' && corpo.evento) {
-    const nome = String(corpo.evento.nome ?? '').trim().slice(0, 60)
+    const nome = limparTexto(corpo.evento.nome, 60)
     if (!nome) return erro('Dê um nome ao evento.')
     const data = /^\d{4}-\d{2}-\d{2}$/.test(String(corpo.evento.data ?? '')) ? String(corpo.evento.data) : undefined
     const tema: Tema = TEMAS.some((t) => t.id === corpo.evento!.tema) ? (corpo.evento.tema as Tema) : 'refresh'
