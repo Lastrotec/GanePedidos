@@ -51,5 +51,9 @@ revoke all on public.gane_pedidos, public.gane_config from anon, authenticated;
 revoke all on sequence public.gane_seq from anon, authenticated;
 revoke execute on function public.gane_proximo_numero(), public.gane_zerar() from public, anon, authenticated;
 grant execute on function public.gane_proximo_numero(), public.gane_zerar() to service_role;
+-- A API do site usa a chave secreta (papel service_role): precisa de acesso às tabelas.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.gane_pedidos, public.gane_config to service_role;
+grant usage, select on sequence public.gane_seq to service_role;
 
 notify pgrst, 'reload schema';
