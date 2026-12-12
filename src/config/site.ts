@@ -82,7 +82,7 @@ export const site = {
       {
         id: 'carrinhos',
         title: 'Carrinhos gastronômicos',
-        description: 'Um toque de charme e sabor para a sua celebração.',
+        description: 'Um carrinho que serve de tudo: doces, drinks, fondue e o que a sua festa pedir, com charme e sabor.',
         photo: { src: '/images/carrinho-2-800.webp', alt: 'Carrinho gastronômico Ganê montado em um jardim' },
       },
       {
@@ -94,7 +94,7 @@ export const site = {
       {
         id: 'outras',
         title: 'Outras delícias',
-        description: 'Novas experiências doces estão chegando.',
+        description: 'Fondue, frutas e novidades no cardápio que vão muito além do chocolate.',
         photo: { src: '/images/chocolate-pote.webp', alt: 'Creme de chocolate com colher em um pote de cerâmica' },
       },
     ] as Experience[],
