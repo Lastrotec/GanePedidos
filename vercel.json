@@ -1,9 +1,22 @@
 {
-  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }],
+  "regions": [
+    "gru1"
+  ],
+  "rewrites": [
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
+  ],
   "headers": [
     {
-      "source": "/(garcom|qrcodes)(.*)",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
+      "source": "/(garcom|qrcodes|admin)(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
     }
   ]
 }

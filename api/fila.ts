@@ -10,15 +10,17 @@ import { acharEvento, store } from './_lib/store.js'
 export async function GET(req: Request): Promise<Response> {
   const bloqueio = semBanco()
   if (bloqueio) return bloqueio
-  const ev = await acharEvento(new URL(req.url).searchParams.get('e'))
+  const eId = new URL(req.url).searchParams.get('e')
+  const [ev, catalogo, adiantados] = await Promise.all([acharEvento(eId), store.catalogo(), eId ? store.ativos(eId) : Promise.resolve(null)])
   if (!ev || !ev.ativo) {
     const vazio: EstadoFila = { pausado: true, emPreparo: 0, evento: null, produtos: [] }
     return json(vazio)
   }
-  const [catalogo, ativos] = await Promise.all([store.catalogo(), store.ativos(ev.id)])
+  const ativos = adiantados ?? (await store.ativos(ev.id))
   const emPreparo = ativos.filter((p) => emAndamento(p.status)).length
   const estado: EstadoFila = {
     pausado: ev.pausado || emPreparo >= limites.maxPedidosAbertos,
+    motivo: ev.pausado ? 'pausado' : emPreparo >= limites.maxPedidosAbertos ? 'cheio' : null,
     emPreparo,
     evento: { id: ev.id, nome: ev.nome, tema: ev.tema ?? 'refresh' },
     produtos: cardapioAtivo(catalogo, ev.desligados),

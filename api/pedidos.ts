@@ -51,11 +51,13 @@ export async function POST(req: Request): Promise<Response> {
   if (!nome) return erro('Informe seu nome.')
   if (!telefoneValido(telefone)) return erro('Confira seu WhatsApp com DDD.')
 
-  const ev = await acharEvento(typeof corpo.e === 'string' ? corpo.e : null)
+  const eId = typeof corpo.e === 'string' ? corpo.e : null
+  const [ev, catalogo, adiantados] = await Promise.all([acharEvento(eId), store.catalogo(), eId ? store.ativos(eId) : Promise.resolve(null)])
   if (!ev || !ev.ativo) return erro('Este evento não está recebendo pedidos.', 409)
-  const [catalogo, ativos] = await Promise.all([store.catalogo(), store.ativos(ev.id)])
+  const ativos = adiantados ?? (await store.ativos(ev.id))
   const emPreparo = ativos.filter((p) => emAndamento(p.status)).length
-  if (ev.pausado || emPreparo >= limites.maxPedidosAbertos) {
+  if (ev.pausado) return erro('Os pedidos estão pausados no momento. Fale com a equipe da Ganê.', 409)
+  if (emPreparo >= limites.maxPedidosAbertos) {
     return erro('Estamos com muitos pedidos agora. Tente de novo em alguns minutos.', 409)
   }
   // Um mesmo WhatsApp não enche a fila sozinho.
@@ -124,9 +126,11 @@ export async function GET(req: Request): Promise<Response> {
   }
 
   if (!garcomAutorizado(req)) return erro('PIN inválido.', 401)
-  const ev = await acharEvento(url.searchParams.get('e'))
+  const eId = url.searchParams.get('e')
+  // Com o id do evento em mãos, busca evento e fila ao mesmo tempo (uma ida ao banco a menos)
+  const [ev, adiantados] = await Promise.all([acharEvento(eId), eId ? store.ativos(eId) : Promise.resolve(null)])
   if (!ev) return erro('Evento não encontrado.', 404)
-  const pedidos = await store.ativos(ev.id)
+  const pedidos = adiantados ?? (await store.ativos(ev.id))
   return json({ pedidos, evento: ev, whatsAutomatico })
 }
 

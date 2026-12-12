@@ -260,7 +260,7 @@ function Entrada({
             </label>
           </div>
           <button className="lq-btn" type="submit" disabled={fila.pausado}>
-            {fila.pausado ? 'Muitos pedidos agora, aguarde' : 'Fazer meu pedido'}
+            {fila.motivo === 'pausado' ? 'Pedidos pausados no momento' : fila.pausado ? 'Muitos pedidos agora, aguarde' : 'Fazer meu pedido'}
             {!fila.pausado && <Seta />}
           </button>
         </form>

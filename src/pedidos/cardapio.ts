@@ -263,6 +263,8 @@ export interface StatusPublico {
 
 export interface EstadoFila {
   pausado: boolean
+  /** Por que não está aceitando: a equipe pausou, ou a fila encheu. */
+  motivo?: 'pausado' | 'cheio' | null
   emPreparo: number
   evento: { id: string; nome: string; tema: Tema } | null
   produtos: Produto[]

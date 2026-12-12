@@ -109,6 +109,9 @@ function Quadro({ pin, onSair }: { pin: string; onSair: () => void }) {
   const timerDesfazer = useRef(0)
   const trilho = useRef<HTMLDivElement>(null)
   const [, forcar] = useState(0)
+  // Polling: nunca duas leituras ao mesmo tempo, e leitura antiga não desfaz um toque recente.
+  const lendo = useRef(false)
+  const versao = useRef(0)
 
   useEffect(() => {
     api
@@ -122,9 +125,13 @@ function Quadro({ pin, onSair }: { pin: string; onSair: () => void }) {
   }, [pin])
 
   const ler = useCallback(async () => {
-    if (!eventoId) return
+    if (!eventoId || lendo.current) return
+    lendo.current = true
+    const v = versao.current
     try {
       const r = await api.listar(pin, eventoId)
+      // Alguém tocou num card enquanto a lista vinha: descarta, a próxima leitura já vem certa.
+      if (v !== versao.current) return
       setErro('')
       setPedidos(r.pedidos)
       setEvento(r.evento)
@@ -139,6 +146,8 @@ function Quadro({ pin, onSair }: { pin: string; onSair: () => void }) {
     } catch (e) {
       if (e instanceof ErroApi && e.status === 401) onSair()
       else setErro('Sem conexão. Tentando de novo…')
+    } finally {
+      lendo.current = false
     }
   }, [pin, eventoId, onSair])
 
@@ -147,7 +156,9 @@ function Quadro({ pin, onSair }: { pin: string; onSair: () => void }) {
     localStorage.setItem(CHAVE_EVENTO, eventoId)
     vistos.current = null
     void ler()
-    const t = window.setInterval(ler, 3000)
+    const t = window.setInterval(() => {
+      if (!document.hidden) void ler()
+    }, 3000)
     const relogio = window.setInterval(() => forcar((n) => n + 1), 15000)
     return () => {
       window.clearInterval(t)
@@ -157,6 +168,7 @@ function Quadro({ pin, onSair }: { pin: string; onSair: () => void }) {
 
   const mover = async (p: Pedido, para: StatusPedido, comDesfazer = true) => {
     setMenu(null)
+    versao.current++
     setSaindo((s) => new Set(s).add(p.id))
     // Otimista: o card já pula de coluna
     window.setTimeout(() => {
@@ -166,9 +178,10 @@ function Quadro({ pin, onSair }: { pin: string; onSair: () => void }) {
         n.delete(p.id)
         return n
       })
-    }, 220)
+    }, 160)
     try {
       await api.mudar(pin, p.id, { status: para })
+      versao.current++
       if (comDesfazer) {
         window.clearTimeout(timerDesfazer.current)
         setDesfazer({ pedido: p, de: p.status, para })
@@ -184,6 +197,7 @@ function Quadro({ pin, onSair }: { pin: string; onSair: () => void }) {
     if (!desfazer) return
     const { pedido, de } = desfazer
     setDesfazer(null)
+    versao.current++
     try {
       await api.mudar(pin, pedido.id, { status: de })
     } catch (e) {

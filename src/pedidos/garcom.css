@@ -1471,3 +1471,54 @@
     font-size: 0.82rem;
   }
 }
+
+/* =====================================================================
+   Desempenho: o fundo já é neutro e liso, então desfoque em cada card só
+   pesava (tablet/celular redesenhando dezenas de camadas a cada rolagem).
+   Mantém o vidro com desfoque só no topo e nas abas fixas.
+   ===================================================================== */
+.gc::before {
+  display: none;
+}
+.gc::after {
+  background:
+    radial-gradient(90% 70% at 10% 0%, #fbfaf8, transparent 70%),
+    radial-gradient(80% 70% at 100% 100%, #f6f3ef, transparent 70%),
+    #ebe7e2;
+}
+.gc-card,
+.gc-card__menu,
+.gc-coluna,
+.gc-icone,
+.gc-status,
+.gc-aba,
+.gc-mini,
+.gc input,
+.gc select,
+.gc-aviso {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.gc-card {
+  background: rgba(255, 255, 255, 0.86);
+  contain: layout paint;
+}
+.gc-aba {
+  background-color: rgba(255, 255, 255, 0.7);
+}
+
+/* Pausado tem que saltar aos olhos */
+.gc .gc-status.is-pausado {
+  background: #d64545;
+  border-color: #d64545;
+  color: #fff !important;
+}
+.gc .gc-status.is-pausado i {
+  background: #fff;
+}
+.gc .gc-aviso {
+  background: #d64545;
+  color: #fff;
+  border: 0;
+  text-align: center;
+}
