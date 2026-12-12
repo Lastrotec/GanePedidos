@@ -26,7 +26,7 @@ import {
 } from '../src/pedidos/cardapio.js'
 import { erro, garcomAutorizado, json, semBanco } from './_lib/http.js'
 import { acharEvento, store } from './_lib/store.js'
-import { avisarPronto, avisarRecebido, whatsAutomatico } from './_lib/whatsapp.js'
+import { avisarPronto, whatsAutomatico } from './_lib/whatsapp.js'
 
 function novoId(): string {
   const b = new Uint8Array(12)
@@ -81,8 +81,7 @@ export async function POST(req: Request): Promise<Response> {
   for (let tentativa = 0; tentativa < 8; tentativa++) {
     pedido.codigo = gerarCodigo()
     if (await store.inserir(pedido)) {
-      // Manda o código no WhatsApp do convidado (não segura o pedido se a Meta falhar)
-      await avisarRecebido(pedido)
+      // WhatsApp só quando fica pronto (cada mensagem tem custo): o código aparece na tela
       return json({ id: pedido.id, codigo: pedido.codigo }, 201)
     }
   }

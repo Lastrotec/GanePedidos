@@ -39,7 +39,7 @@ export async function POST(req: Request): Promise<Response> {
   if (corpo.acao === 'testeWhats') {
     const t = limparTelefone(String(corpo.telefone ?? ''))
     if (!telefoneValido(t)) return erro(AVISO_TELEFONE)
-    const tipo = corpo.tipo === 'pronto' || corpo.tipo === 'mesa' ? corpo.tipo : 'recebido'
+    const tipo = corpo.tipo === 'mesa' ? 'mesa' : 'pronto'
     return json(await testarWhats(t, tipo))
   }
 

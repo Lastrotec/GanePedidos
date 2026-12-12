@@ -1,11 +1,10 @@
 /**
  * Avisos automáticos pelo WhatsApp (API oficial da Meta, Cloud API).
  *
- *  1. Pedido feito  → modelo WHATSAPP_TEMPLATE_RECEBIDO (padrão: pedido_recebido)
- *     "Oi, {{1}}! Recebemos seu pedido na Ganê. Seu código é {{2}}. Avisamos aqui quando estiver pronto."
- *  2. Pedido pronto → modelo WHATSAPP_TEMPLATE (padrão: pedido_pronto)
+ * Uma mensagem por pedido (cada uma tem custo), só quando fica pronto:
+ *  1. Retirada no balcão → modelo WHATSAPP_TEMPLATE (padrão: pedido_pronto)
  *     "Oi, {{1}}! Seu pedido {{2}} está pronto. Retire no carrinho da Ganê com o código."
- *  3. Pronto, com garçom levando na mesa → modelo WHATSAPP_TEMPLATE_MESA (padrão: pedido_na_mesa)
+ *  2. Garçom leva na mesa → modelo WHATSAPP_TEMPLATE_MESA (padrão: pedido_na_mesa)
  *     "Oi, {{1}}! Seu pedido {{2}} está pronto e o garçom já vai levar na mesa {{3}}. Bom proveito!"
  *
  * Dois jeitos de enviar (Vercel → Settings → Environment Variables):
@@ -35,7 +34,6 @@ const digitos = (process.env.WHATSAPP_NUMERO ?? '').replace(/\D/g, '')
 const NUMERO = digitos.length === 10 || digitos.length === 11 ? `55${digitos}` : digitos
 const PELA_YCLOUD = Boolean(YCLOUD_KEY && NUMERO)
 const MODELO_PRONTO = process.env.WHATSAPP_TEMPLATE || 'pedido_pronto'
-const MODELO_RECEBIDO = process.env.WHATSAPP_TEMPLATE_RECEBIDO || 'pedido_recebido'
 const MODELO_MESA = process.env.WHATSAPP_TEMPLATE_MESA || 'pedido_na_mesa'
 
 export const whatsAutomatico = PELA_YCLOUD || Boolean(TOKEN && PHONE_ID)
@@ -109,10 +107,9 @@ async function enviar(p: Pedido, modelo: string, extras: string[] = []): Promise
 }
 
 /** Teste pelo /admin: manda um modelo com dados de exemplo e diz o que a Meta respondeu. */
-export function testarWhats(telefone: string, tipo: 'recebido' | 'pronto' | 'mesa'): Promise<Resultado> {
+export function testarWhats(telefone: string, tipo: 'pronto' | 'mesa'): Promise<Resultado> {
   if (tipo === 'mesa') return mandar(telefone, MODELO_MESA, ['Teste', 'ABC', '4'])
-  return mandar(telefone, tipo === 'pronto' ? MODELO_PRONTO : MODELO_RECEBIDO, ['Teste', 'ABC'])
+  return mandar(telefone, MODELO_PRONTO, ['Teste', 'ABC'])
 }
 
-export const avisarRecebido = (p: Pedido) => enviar(p, MODELO_RECEBIDO)
 export const avisarPronto = (p: Pedido, naMesa = false) => (naMesa ? enviar(p, MODELO_MESA, [p.mesa]) : enviar(p, MODELO_PRONTO))

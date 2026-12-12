@@ -1,6 +1,6 @@
 # WhatsApp automático da Ganê: passo a passo na Meta
 
-Com isso pronto, o convidado recebe sozinho duas mensagens no WhatsApp: quando faz o pedido e quando ele fica pronto. Ninguém da equipe precisa tocar em nada.
+Com isso pronto, o convidado recebe sozinho uma mensagem no WhatsApp quando o pedido fica pronto. Ninguém da equipe precisa tocar em nada.
 
 Leva cerca de 1 hora de cliques, mais a espera de aprovação da Meta (de minutos a alguns dias).
 
@@ -67,9 +67,9 @@ O nome "Ganê" passa por uma análise da Meta, que pode levar alguns dias. As me
 
 **Custo:** a Meta cobra por mensagem enviada. Os nossos avisos são da categoria **Utilidade**, que é a mais barata: alguns centavos cada. A tabela oficial fica em developers.facebook.com/docs/whatsapp/pricing.
 
-## Passo 5. Criar os 3 modelos de mensagem
+## Passo 5. Criar os modelos de mensagem
 
-O WhatsApp só deixa uma empresa mandar a primeira mensagem usando **modelos aprovados**. Crie os três abaixo, um de cada vez.
+O WhatsApp só deixa uma empresa mandar a primeira mensagem usando **modelos aprovados**. Crie os modelos abaixo, um de cada vez.
 
 1. No Gerenciador do WhatsApp (business.facebook.com/wa/manage), abra **Modelos de mensagem** e clique em **Criar modelo**.
 2. **Categoria:** **Utilidade**. Não escolha Marketing: é mais cara e pode ser bloqueada.
@@ -79,19 +79,13 @@ O WhatsApp só deixa uma empresa mandar a primeira mensagem usando **modelos apr
 6. Em **Amostras**, preencha os exemplos indicados.
 7. Deixe sem cabeçalho, sem rodapé e sem botões. Clique em **Enviar para análise**.
 
-**Modelo 1: `pedido_recebido`**
-```
-Oi, {{1}}! Recebemos seu pedido na Ganê. Seu código é {{2}}. Avisamos aqui quando estiver pronto.
-```
-Amostras: {{1}} = `Marina`, {{2}} = `VWQ`
-
-**Modelo 2: `pedido_pronto`**
+**Modelo 1: `pedido_pronto`**
 ```
 Oi, {{1}}! Seu pedido {{2}} está pronto. Retire no carrinho da Ganê com o código.
 ```
 Amostras: {{1}} = `Marina`, {{2}} = `VWQ`
 
-**Modelo 3: `pedido_na_mesa`** (usado quando a opção "Garçom leva na mesa" está ligada no evento)
+**Modelo 2: `pedido_na_mesa`** (usado quando a opção "Garçom leva na mesa" está ligada no evento)
 ```
 Oi, {{1}}! Seu pedido {{2}} está pronto e o garçom já vai levar na mesa {{3}}. Bom proveito!
 ```
@@ -101,7 +95,7 @@ Cada modelo fica **Aprovado** (verde) em minutos ou em algumas horas.
 
 **Não altere:**
 - o texto: o sistema manda o nome no {{1}}, o código no {{2}} e a mesa no {{3}};
-- os nomes `pedido_recebido`, `pedido_pronto` e `pedido_na_mesa`.
+- os nomes `pedido_pronto` e `pedido_na_mesa`.
 
 ## Passo 6. Gerar o token permanente
 
@@ -141,7 +135,7 @@ O token é a "senha" que deixa o sistema da Ganê mandar mensagens. O token que 
 
 1. Abra **pedidos.ganeeventos.com.br/admin**, aba **Sistema**.
 2. O quadro **WhatsApp automático** deve mostrar **Configurado**.
-3. Coloque o seu WhatsApp, escolha **Pedido recebido** e toque em **Enviar teste**. Repita com os outros dois modelos.
+3. Coloque o seu WhatsApp, escolha **Pedido pronto (balcão)** e toque em **Enviar teste**. Repita com o outro modelo.
 4. Se der certo, a mensagem chega em segundos. Se der erro, o quadro mostra em português o que a Meta respondeu. A tabela abaixo diz o que fazer.
 
 | O quadro diz | O que fazer |

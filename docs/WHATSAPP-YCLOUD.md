@@ -2,7 +2,7 @@
 
 A YCloud é parceira oficial da Meta e usa a API oficial do WhatsApp. Com ela, o **(71) 98207-5647 continua no aplicativo WhatsApp Business**: a equipe segue respondendo clientes pelo celular, e os avisos dos pedidos saem sozinhos pelo sistema. Isso se chama coexistência.
 
-**Custo:** o plano grátis não tem mensalidade. Paga-se só a tarifa da Meta por mensagem enviada pelo sistema, que é de poucos centavos. Mensagens enviadas pelo aplicativo continuam grátis.
+**Custo:** o sistema manda **uma mensagem por pedido**, só quando fica pronto. O plano grátis não tem mensalidade. Paga-se só a tarifa da Meta por mensagem enviada pelo sistema, que é de poucos centavos. Mensagens enviadas pelo aplicativo continuam grátis.
 
 > As telas da YCloud e da Meta mudam com frequência. Se algum botão estiver com outro nome, procure o parecido. Se travar, mande um print.
 
@@ -32,7 +32,7 @@ Depois:
 
 **Para não desconectar:** abra o WhatsApp Business nesse celular pelo menos uma vez a cada 13 dias. Se ficar muito tempo sem abrir, a conexão cai.
 
-## Passo 3. Criar os 3 modelos de mensagem
+## Passo 3. Criar os modelos de mensagem
 
 No painel da YCloud, abra **WhatsApp → Templates → Create**. Pode ser também no Gerenciador do WhatsApp da Meta: os dois mostram os mesmos modelos.
 
@@ -43,19 +43,13 @@ Para cada modelo:
 - **Corpo:** o texto, com as variáveis `{{1}}`, `{{2}}`, `{{3}}`. Se pedir o tipo, escolha **Number** (Número);
 - sem cabeçalho, sem rodapé e sem botões.
 
-**`pedido_recebido`**
-```
-Oi, {{1}}! Recebemos seu pedido na Ganê. Seu código é {{2}}. Avisamos aqui quando estiver pronto.
-```
-Exemplos: {{1}} = `Marina`, {{2}} = `VWQ`
-
 **`pedido_pronto`**
 ```
 Oi, {{1}}! Seu pedido {{2}} está pronto. Retire no carrinho da Ganê com o código.
 ```
 Exemplos: {{1}} = `Marina`, {{2}} = `VWQ`
 
-**`pedido_na_mesa`**
+**`pedido_na_mesa`** (só se for usar a opção "Garçom leva na mesa")
 ```
 Oi, {{1}}! Seu pedido {{2}} está pronto e o garçom já vai levar na mesa {{3}}. Bom proveito!
 ```
@@ -89,7 +83,7 @@ As tarifas da Meta passam a ser cobradas pela YCloud. Se o painel pedir, cadastr
 
 1. Abra **pedidos.ganeeventos.com.br/admin**, aba **Sistema**.
 2. O quadro **WhatsApp automático** deve mostrar **Configurado**.
-3. Coloque o seu número e toque em **Enviar teste**, uma vez para cada um dos 3 modelos.
+3. Coloque o seu número e toque em **Enviar teste**, uma vez para cada modelo.
 4. Se der erro, o quadro mostra em português o que aconteceu.
 
 O app "Gane Pedidos" criado no painel de desenvolvedores da Meta não é usado neste caminho. Pode ficar lá, sem problema.

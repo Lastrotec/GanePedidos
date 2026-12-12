@@ -46,7 +46,7 @@ export const api = {
 
   // Admin
   admin: (pin: string) => chamar<{ catalogo: Produto[]; eventos: Evento[]; whatsAutomatico?: boolean }>('/api/admin', undefined, pin),
-  testeWhats: (pin: string, telefone: string, tipo: 'recebido' | 'pronto' | 'mesa') =>
+  testeWhats: (pin: string, telefone: string, tipo: 'pronto' | 'mesa') =>
     chamar<{ ok: boolean; detalhe: string }>('/api/admin', { method: 'POST', body: JSON.stringify({ acao: 'testeWhats', telefone, tipo }) }, pin),
   salvarCatalogo: (pin: string, catalogo: Produto[]) =>
     chamar<{ catalogo: Produto[] }>('/api/admin', { method: 'POST', body: JSON.stringify({ acao: 'catalogo', catalogo }) }, pin),

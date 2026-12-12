@@ -871,7 +871,7 @@ function Relatorios({ pin, eventos, falha }: { pin: string; eventos: Evento[]; f
 
 function TesteWhats({ pin, whats, falha }: { pin: string; whats: boolean | null; falha: (e: unknown) => void }) {
   const [tel, setTel] = useState('')
-  const [tipo, setTipo] = useState<'recebido' | 'pronto' | 'mesa'>('recebido')
+  const [tipo, setTipo] = useState<'pronto' | 'mesa'>('pronto')
   const [enviando, setEnviando] = useState(false)
   const [res, setRes] = useState<{ ok: boolean; detalhe: string } | null>(null)
   return (
@@ -885,7 +885,6 @@ function TesteWhats({ pin, whats, falha }: { pin: string; whats: boolean | null;
       <div className="gc-linha">
         <input value={tel} onChange={(e) => setTel(mascaraTelefone(e.target.value))} inputMode="tel" placeholder="(71) 99999-9999" aria-label="WhatsApp para o teste" />
         <select className="gc-evento" value={tipo} onChange={(e) => setTipo(e.target.value as typeof tipo)} aria-label="Modelo">
-          <option value="recebido">Pedido recebido</option>
           <option value="pronto">Pedido pronto (balcão)</option>
           <option value="mesa">Pedido pronto (na mesa)</option>
         </select>
