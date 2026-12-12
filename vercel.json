@@ -71,6 +71,11 @@
   ],
   "redirects": [
     {
+      "source": "/:rota(whatsapp|zap|wpp)",
+      "destination": "https://wa.me/5571982075647?text=Ol%C3%A1%21%20Vim%20pelo%20Instagram%20da%20Gan%C3%AA%20e%20quero%20saber%20mais%20para%20o%20meu%20evento.",
+      "permanent": false
+    },
+    {
       "source": "/pedido",
       "has": [
         {
