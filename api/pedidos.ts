@@ -20,7 +20,7 @@ import {
 } from '../src/pedidos/cardapio.js'
 import { erro, garcomAutorizado, json, semBanco } from './_lib/http.js'
 import { acharEvento, store } from './_lib/store.js'
-import { avisarPronto, whatsAutomatico } from './_lib/whatsapp.js'
+import { avisarPronto, avisarRecebido, whatsAutomatico } from './_lib/whatsapp.js'
 
 const limpar = (v: unknown, max: number) =>
   String(v ?? '')
@@ -74,7 +74,11 @@ export async function POST(req: Request): Promise<Response> {
   }
   for (let tentativa = 0; tentativa < 8; tentativa++) {
     pedido.codigo = gerarCodigo()
-    if (await store.inserir(pedido)) return json({ id: pedido.id, codigo: pedido.codigo }, 201)
+    if (await store.inserir(pedido)) {
+      // Manda o código no WhatsApp do convidado (não segura o pedido se a Meta falhar)
+      await avisarRecebido(pedido)
+      return json({ id: pedido.id, codigo: pedido.codigo }, 201)
+    }
   }
   return erro('Não consegui gerar o código. Tente de novo.', 500)
 }

@@ -1,36 +1,40 @@
 /**
- * Aviso automático de "pedido pronto" pelo WhatsApp (API oficial da Meta, Cloud API).
+ * Avisos automáticos pelo WhatsApp (API oficial da Meta, Cloud API).
  *
- * Só funciona depois de configurar na Vercel:
+ *  1. Pedido feito  → modelo WHATSAPP_TEMPLATE_RECEBIDO (padrão: pedido_recebido)
+ *     "Oi, {{1}}! Recebemos seu pedido na Ganê. Seu código é {{2}}. Avisamos aqui quando estiver pronto."
+ *  2. Pedido pronto → modelo WHATSAPP_TEMPLATE (padrão: pedido_pronto)
+ *     "{{1}}, seu pedido {{2}} está pronto! Retire no carrinho da Ganê."
+ *
+ * Configurar na Vercel (Settings → Environment Variables):
  *   WHATSAPP_TOKEN      token permanente do app da Meta
  *   WHATSAPP_PHONE_ID   "Phone number ID" do número da Ganê
- *   WHATSAPP_TEMPLATE   nome do modelo aprovado (padrão: pedido_pronto)
  *
- * Modelo sugerido (categoria Utilidade, pt_BR), com 2 variáveis:
- *   "Oi, {{1}}! Seu pedido {{2}} está pronto. Retire no carrinho da Ganê."
- *
- * Sem essas variáveis, o painel do garçom mostra o botão para avisar manualmente.
+ * Os dois modelos precisam estar aprovados na Meta (categoria Utilidade, idioma pt_BR).
+ * Se o envio falhar, o painel do garçom mostra o botão para avisar manualmente.
  */
 import type { Pedido } from '../../src/pedidos/cardapio.js'
 
 const TOKEN = process.env.WHATSAPP_TOKEN
 const PHONE_ID = process.env.WHATSAPP_PHONE_ID
-const TEMPLATE = process.env.WHATSAPP_TEMPLATE || 'pedido_pronto'
+const MODELO_PRONTO = process.env.WHATSAPP_TEMPLATE || 'pedido_pronto'
+const MODELO_RECEBIDO = process.env.WHATSAPP_TEMPLATE_RECEBIDO || 'pedido_recebido'
 
 export const whatsAutomatico = Boolean(TOKEN && PHONE_ID)
 
-export async function avisarPronto(p: Pedido): Promise<boolean> {
+async function enviar(p: Pedido, modelo: string): Promise<boolean> {
   if (!whatsAutomatico || !p.telefone) return false
   try {
     const r = await fetch(`https://graph.facebook.com/v21.0/${PHONE_ID}/messages`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(6000),
       body: JSON.stringify({
         messaging_product: 'whatsapp',
         to: `55${p.telefone}`,
         type: 'template',
         template: {
-          name: TEMPLATE,
+          name: modelo,
           language: { code: 'pt_BR' },
           components: [
             {
@@ -44,8 +48,13 @@ export async function avisarPronto(p: Pedido): Promise<boolean> {
         },
       }),
     })
+    if (!r.ok) console.error('WhatsApp', modelo, r.status, (await r.text()).slice(0, 300))
     return r.ok
-  } catch {
+  } catch (e) {
+    console.error('WhatsApp', modelo, e)
     return false
   }
 }
+
+export const avisarRecebido = (p: Pedido) => enviar(p, MODELO_RECEBIDO)
+export const avisarPronto = (p: Pedido) => enviar(p, MODELO_PRONTO)

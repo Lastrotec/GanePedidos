@@ -475,7 +475,7 @@ function Cartao({
             <span className="is-ok">{whatsAuto ? 'Avisado no WhatsApp' : 'WhatsApp enviado'}</span>
           ) : (
             <button type="button" onClick={onWhats}>
-              Avisar no WhatsApp
+              {whatsAuto ? 'Falhou. Avisar manualmente' : 'Avisar no WhatsApp'}
             </button>
           )}
         </div>
