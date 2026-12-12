@@ -49,6 +49,8 @@ export const limites = {
   maxItensPorPedido: 3,
   /** Acima disso o QR pausa sozinho, para não afogar o garçom. */
   maxPedidosAbertos: 25,
+  /** Pedidos em preparo ao mesmo tempo para o mesmo WhatsApp. */
+  maxAbertosPorTelefone: 3,
 }
 
 const fruta = (id: string, nome: string, cor: string, desligadaPadrao = false): Opcao => ({

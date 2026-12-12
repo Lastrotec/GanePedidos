@@ -58,6 +58,10 @@ export async function POST(req: Request): Promise<Response> {
   if (ev.pausado || emPreparo >= limites.maxPedidosAbertos) {
     return erro('Estamos com muitos pedidos agora. Tente de novo em alguns minutos.', 409)
   }
+  // Um mesmo WhatsApp não enche a fila sozinho.
+  if (ativos.filter((p) => p.telefone === telefone && emAndamento(p.status)).length >= limites.maxAbertosPorTelefone) {
+    return erro('Você já tem pedidos em preparo. Aguarde ficarem prontos para pedir de novo.', 429)
+  }
   const itens = validarItens(corpo.itens, cardapioAtivo(catalogo, ev.desligados))
   if (typeof itens === 'string') return erro(itens)
 
@@ -151,18 +155,29 @@ export async function PATCH(req: Request): Promise<Response> {
     return erro('Pedido inválido.')
   }
 
+  const ativo = (st: StatusPedido) => emAndamento(st) || st === 'pronto'
+
   if (corpo.avisadoWhats) {
     p.avisadoWhats = true
-  } else if (corpo.status) {
-    if (!PROXIMO[p.status].includes(corpo.status)) return erro('Mudança de status não permitida.')
-    p.status = corpo.status
-    if (corpo.status === 'pronto') {
-      p.prontoEm = Date.now()
-      if (!p.avisadoWhats) p.avisadoWhats = await avisarPronto(p)
-    }
-  } else {
-    return erro('Nada para mudar.')
+    await store.atualizar(p, ativo(p.status))
+    return json(p)
   }
-  await store.atualizar(p, emAndamento(p.status) || p.status === 'pronto')
+  if (!corpo.status) return erro('Nada para mudar.')
+  if (corpo.status === p.status) return json(p)
+  if (!PROXIMO[p.status].includes(corpo.status)) return erro('Mudança de status não permitida.')
+
+  const antes = p.status
+  p.status = corpo.status
+  if (corpo.status === 'pronto') p.prontoEm = Date.now()
+  // Só grava se ninguém mudou o pedido no meio do caminho (outro aparelho).
+  if (!(await store.atualizar(p, ativo(p.status), antes))) {
+    const atual = await store.buscar(p.id)
+    return json({ erro: 'Outro aparelho já mudou este pedido.', pedido: atual }, 409)
+  }
+  // Aviso de pronto: só quem venceu a gravação manda, então sai uma vez só.
+  if (corpo.status === 'pronto' && !p.avisadoWhats && (await avisarPronto(p))) {
+    p.avisadoWhats = true
+    await store.atualizar(p, true, 'pronto')
+  }
   return json(p)
 }

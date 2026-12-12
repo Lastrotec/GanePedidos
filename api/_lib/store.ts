@@ -22,7 +22,11 @@ export interface Store {
   setEventos(e: Evento[]): Promise<void>
   /** false se o código de 3 letras já está em uso no evento. */
   inserir(p: Pedido): Promise<boolean>
-  atualizar(p: Pedido, ativo: boolean): Promise<void>
+  /**
+   * Grava o pedido. Com `statusAntes`, só grava se o status no banco ainda for esse
+   * (dois aparelhos apertando ao mesmo tempo: só um vence). false = alguém mudou antes.
+   */
+  atualizar(p: Pedido, ativo: boolean, statusAntes?: Pedido['status']): Promise<boolean>
   buscar(id: string): Promise<Pedido | null>
   ativos(evento: string): Promise<Pedido[]>
   encerrar(evento: string): Promise<void>
@@ -136,12 +140,14 @@ const supabaseStore: Store = {
       throw e
     }
   },
-  async atualizar(p, ativo) {
-    await sb(`gane_pedidos?id=eq.${encodeURIComponent(p.id)}`, {
+  async atualizar(p, ativo, statusAntes) {
+    const cond = statusAntes ? `&status=eq.${statusAntes}` : ''
+    const r = await sb<{ id: string }[]>(`gane_pedidos?id=eq.${encodeURIComponent(p.id)}${cond}&select=id`, {
       method: 'PATCH',
-      headers: { Prefer: 'return=minimal' },
+      headers: { Prefer: 'return=representation' },
       body: JSON.stringify(paraLinha(p, ativo)),
     })
+    return r.length > 0
   },
   async buscar(id) {
     const r = await sb<Linha[]>(`gane_pedidos?id=eq.${encodeURIComponent(id)}&select=*`)
@@ -197,10 +203,12 @@ const memStore: Store = {
     M.ativos.add(p.id)
     return true
   },
-  async atualizar(p, ativo) {
+  async atualizar(p, ativo, statusAntes) {
+    if (statusAntes && M.pedidos.get(p.id)?.status !== statusAntes) return false
     M.pedidos.set(p.id, structuredClone(p))
     if (ativo) M.ativos.add(p.id)
     else M.ativos.delete(p.id)
+    return true
   },
   async buscar(id) {
     const p = M.pedidos.get(id)
