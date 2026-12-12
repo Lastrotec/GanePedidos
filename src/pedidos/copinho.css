@@ -25,20 +25,11 @@
 /* Brilho colorido atrás do copo, da cor da bebida */
 .cp__aura {
   position: absolute;
-  inset: 8% 4% 4%;
+  inset: 22% 12% 6%;
   border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in oklab, var(--cor) 70%, transparent), transparent);
-  filter: blur(calc(var(--t) * 0.1));
-  opacity: 0.75;
-}
-.cp--pronto .cp__aura {
-  animation: cp-aura 2.6s ease-in-out infinite;
-}
-@keyframes cp-aura {
-  50% {
-    opacity: 1;
-    transform: scale(1.08);
-  }
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--cor) 45%, transparent), transparent);
+  filter: blur(calc(var(--t) * 0.12));
+  opacity: 0.38;
 }
 .cp__sombra {
   position: absolute;
@@ -47,8 +38,8 @@
   bottom: 1.5%;
   height: 5%;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.45), transparent);
-  filter: blur(3px);
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.38), transparent);
+  filter: blur(4px);
 }
 
 /* O copo: alto, levemente afunilado */
@@ -59,12 +50,24 @@
   top: 10%;
   bottom: 4.5%;
 }
+.cp__copo::before {
+  content: '';
+  position: absolute;
+  left: -0.6%;
+  right: -0.6%;
+  top: calc(var(--t) * -0.022);
+  height: calc(var(--t) * 0.044);
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
+  z-index: 3;
+}
 .cp--pronto .cp__copo {
-  animation: cp-flutua 3.2s ease-in-out infinite;
+  animation: cp-flutua 4.5s ease-in-out infinite;
 }
 @keyframes cp-flutua {
   50% {
-    transform: translateY(-3%);
+    transform: translateY(-1.2%);
   }
 }
 
@@ -94,10 +97,11 @@
   height: var(--nivel);
   background: linear-gradient(
     180deg,
-    color-mix(in oklab, var(--cor) 72%, white) 0%,
-    var(--cor) 22%,
-    color-mix(in oklab, var(--cor) 82%, black) 100%
+    color-mix(in oklab, var(--cor) 80%, white) 0%,
+    color-mix(in oklab, var(--cor) 92%, #6b4a3a) 30%,
+    color-mix(in oklab, var(--cor) 74%, #2a1a12) 100%
   );
+  opacity: 0.94;
 }
 .cp__superficie {
   position: absolute;
@@ -106,8 +110,8 @@
   top: calc(var(--t) * -0.018);
   height: calc(var(--t) * 0.045);
   border-radius: 50%;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), color-mix(in oklab, var(--cor) 60%, white));
-  animation: cp-onda 3.4s ease-in-out infinite;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.4), color-mix(in oklab, var(--cor) 70%, white));
+  animation: cp-onda 4.2s ease-in-out infinite;
 }
 @keyframes cp-onda {
   50% {
@@ -138,11 +142,11 @@
   position: absolute;
   bottom: 4%;
   left: calc(10% + var(--i) * 9%);
-  width: calc(var(--t) * 0.022);
+  width: calc(var(--t) * 0.014);
   aspect-ratio: 1;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.75);
-  background: rgba(255, 255, 255, 0.15);
+  border: 0.5px solid rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.12);
   opacity: 0;
   animation: cp-bolha 2.6s ease-in calc(var(--i) * 0.31s) infinite;
 }
@@ -162,19 +166,19 @@
 /* Gelo translúcido */
 .cp__gelos i {
   position: absolute;
-  width: 30%;
+  width: 26%;
   aspect-ratio: 1;
-  border-radius: 20%;
+  border-radius: 14%;
   background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.08) 45%, rgba(255, 255, 255, 0.35)),
-    rgba(255, 255, 255, 0.08);
+    linear-gradient(140deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.04) 42%, rgba(255, 255, 255, 0.18)),
+    rgba(255, 255, 255, 0.05);
   box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.55),
-    inset 3px 3px 6px rgba(255, 255, 255, 0.4);
-  bottom: calc(var(--nivel) - 24%);
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.45),
+    inset 2px 2px 4px rgba(255, 255, 255, 0.22);
+  bottom: calc(var(--nivel) - 22%);
   animation:
-    cp-gelo-cai 0.9s cubic-bezier(0.3, 1.4, 0.5, 1) both,
-    cp-gelo-boia 3.6s ease-in-out 0.9s infinite;
+    cp-gelo-cai 1s cubic-bezier(0.22, 1, 0.36, 1) both,
+    cp-gelo-boia 5s ease-in-out 1s infinite;
 }
 .cp__gelos i:nth-child(1) {
   left: 10%;
@@ -194,51 +198,52 @@
 }
 @keyframes cp-gelo-cai {
   from {
-    transform: translateY(-220%);
+    transform: translateY(-120%);
     opacity: 0;
   }
 }
 @keyframes cp-gelo-boia {
   50% {
-    transform: translateY(6%) rotate(4deg);
+    transform: translateY(4%) rotate(2deg);
   }
 }
 
 /* Frutas (fotos) caindo e afundando */
 .cp__fruta {
   position: absolute;
-  width: 40%;
+  width: 31%;
   height: auto;
-  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.25));
-  animation: cp-cai 0.85s cubic-bezier(0.32, 1.3, 0.55, 1) both;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.22));
+  animation: cp-cai 1s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .cp__fruta--0 {
-  left: 4%;
+  left: 10%;
   bottom: 3%;
-  --r: -18deg;
+  --r: -14deg;
 }
 .cp__fruta--1 {
-  left: 50%;
-  bottom: 9%;
-  --r: 24deg;
-  animation-delay: 0.14s;
+  left: 54%;
+  bottom: 6%;
+  --r: 18deg;
+  animation-delay: 0.12s;
 }
 .cp__fruta--2 {
-  left: 26%;
-  bottom: 26%;
-  width: 36%;
-  --r: 8deg;
-  animation-delay: 0.28s;
+  left: 32%;
+  bottom: 19%;
+  width: 26%;
+  --r: 6deg;
+  animation-delay: 0.24s;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.2)) brightness(0.9) blur(0.3px);
 }
 .cp__fruta {
   rotate: var(--r);
 }
 @keyframes cp-cai {
   from {
-    transform: translateY(-320%) rotate(-50deg);
+    transform: translateY(-160%) rotate(-16deg);
     opacity: 0;
   }
-  45% {
+  40% {
     opacity: 1;
   }
 }
@@ -249,7 +254,7 @@
 }
 @keyframes cp-rodopia {
   50% {
-    transform: translate(10%, -14%) rotate(30deg);
+    transform: translate(6%, -8%) rotate(14deg);
   }
 }
 
@@ -261,7 +266,7 @@
   width: 6%;
   height: calc(112% - var(--nivel));
   border-radius: 0 0 999px 999px;
-  background: linear-gradient(90deg, #f5ead2, #fffcf3 45%, #eadbbd);
+  background: linear-gradient(90deg, color-mix(in oklab, var(--c) 88%, black), color-mix(in oklab, var(--c) 70%, white) 45%, color-mix(in oklab, var(--c) 92%, black));
   transform-origin: top;
   animation: cp-fio 1.7s ease-in-out var(--d) both;
 }
@@ -288,8 +293,9 @@
   height: 16%;
   bottom: calc(var(--nivel) - 26%);
   border-radius: 50%;
-  border-top: calc(var(--t) * 0.018) solid rgba(255, 250, 236, 0.85);
-  filter: blur(0.6px);
+  border-top: calc(var(--t) * 0.012) solid color-mix(in oklab, var(--c) 80%, transparent);
+  filter: blur(0.8px);
+  opacity: 0.75;
   rotate: -6deg;
   animation: cp-veio 1s ease-out calc(var(--d) + 0.6s) both;
 }
@@ -307,40 +313,50 @@
   }
 }
 
-/* Leite em pó / canela: pó caindo */
+/* Leite em pó / canela: pó que cai e assenta na superfície */
 .cp__po i {
   position: absolute;
-  top: -6%;
-  left: calc(18% + var(--k) * 4.2%);
-  width: calc(var(--t) * 0.014);
+  bottom: calc(var(--nivel) - 1.5% + (var(--k) - 8) * (var(--k) - 8) * 0.03%);
+  left: calc(14% + var(--k) * 4.6%);
+  width: calc(var(--t) * 0.012);
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--c);
   opacity: 0;
-  animation: cp-po 1.3s ease-in calc(var(--d) + var(--k) * 0.045s) forwards;
+  animation: cp-po 1.2s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--d) + var(--k) * 0.04s) forwards;
 }
 @keyframes cp-po {
-  10% {
-    opacity: 1;
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--t) * -0.5));
   }
   to {
     opacity: 0.9;
-    transform: translateY(calc(var(--t) * 0.32));
   }
+}
+/* Copinho de chocolate: granulado e coco caem por cima das frutas, em fiapos */
+.cp--chocolate .cp__po i,
+.cp--fondue .cp__po i {
+  bottom: calc(var(--nivel) + 4% + (var(--k) - 8) * (var(--k) - 8) * -0.06% + 3%);
+  width: calc(var(--t) * 0.024);
+  aspect-ratio: auto;
+  height: calc(var(--t) * 0.008);
+  border-radius: 999px;
+  rotate: calc(var(--k) * 53deg);
 }
 
 /* Hortelã */
 .cp__folhas i {
   position: absolute;
-  width: 24%;
-  height: 12%;
+  width: 18%;
+  height: 9%;
   border-radius: 0 100% 0 100%;
-  background: linear-gradient(135deg, #a6e39a, #3f9a45 60%, #2a7433);
+  background: linear-gradient(135deg, #9ed28f, #3f8f45 60%, #2a6a31);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
   bottom: calc(var(--nivel) - 7%);
   left: 18%;
   rotate: -20deg;
-  animation: cp-folha 0.9s cubic-bezier(0.3, 1.3, 0.5, 1) var(--d) both;
+  animation: cp-folha 1s cubic-bezier(0.22, 1, 0.36, 1) var(--d) both;
 }
 .cp__folhas i:nth-child(2) {
   left: 52%;
@@ -364,7 +380,31 @@
   bottom: calc(4% + var(--k) * 5%);
   left: calc(14% + var(--k) * 15%);
   rotate: calc(var(--k) * 37deg);
-  animation: cp-cai 0.8s cubic-bezier(0.3, 1.3, 0.5, 1) calc(var(--d) + var(--k) * 0.07s) both;
+  animation: cp-cai 0.9s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--d) + var(--k) * 0.07s) both;
+}
+
+/* Ingredientes com foto real (hortelã, castanha, gengibre...) */
+.cp__fotos img {
+  position: absolute;
+  height: auto;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25));
+  animation: cp-cai 1s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--d) + var(--k) * 0.09s) both;
+}
+.cp__fotos--folha img {
+  width: 24%;
+  bottom: calc(var(--nivel) - 9%);
+  left: calc(14% + var(--k) * 40%);
+  rotate: calc(-24deg + var(--k) * 50deg);
+}
+.cp__fotos--pedaco img {
+  width: 16%;
+  bottom: calc(var(--nivel) - 4% - var(--k) * 3%);
+  left: calc(18% + var(--k) * 24%);
+  rotate: calc(var(--k) * 47deg);
+}
+.cp__fotos--1.cp__fotos--pedaco img {
+  left: calc(28% + var(--k) * 22%);
+  bottom: calc(var(--nivel) - 9% - var(--k) * 2%);
 }
 
 /* Tema chocolate: chocolate escorrendo pela parede interna */
@@ -391,38 +431,38 @@
   clip-path: polygon(0 0, 100% 0, 93% 100%, 7% 100%);
   background: linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0.34) 0%,
-    rgba(255, 255, 255, 0.08) 7%,
-    rgba(255, 255, 255, 0.02) 35%,
-    rgba(255, 255, 255, 0.02) 70%,
-    rgba(255, 255, 255, 0.1) 92%,
-    rgba(255, 255, 255, 0.3) 100%
+    rgba(255, 255, 255, 0.3) 0%,
+    rgba(255, 255, 255, 0.06) 3.5%,
+    rgba(255, 255, 255, 0.015) 30%,
+    rgba(255, 255, 255, 0.015) 72%,
+    rgba(255, 255, 255, 0.07) 95%,
+    rgba(255, 255, 255, 0.26) 100%
   );
 }
 .cp__vidro::before {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 3%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 6%);
 }
 .cp__fundo {
   position: absolute;
   left: 6.6%;
   right: 6.6%;
   bottom: 0;
-  height: 6.5%;
+  height: 5%;
   border-radius: 0 0 14% 14% / 0 0 60% 60%;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.42));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.28));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32);
 }
 .cp__reflexo {
   position: absolute;
   left: 9%;
   top: 7%;
-  width: 6%;
-  height: 74%;
+  width: 3.2%;
+  height: 70%;
   border-radius: 999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.05));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.03));
   rotate: -2.2deg;
 }
 .cp__reflexo::after {
@@ -439,17 +479,17 @@
 /* Fatia na borda do copo */
 .cp__enfeite {
   position: absolute;
-  width: 46%;
+  width: 32%;
   height: auto;
-  top: -16%;
-  right: -20%;
-  rotate: 16deg;
-  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.3));
-  animation: cp-enfeite 0.7s cubic-bezier(0.3, 1.5, 0.5, 1) 0.45s both;
+  top: -11%;
+  right: -11%;
+  rotate: 12deg;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.28));
+  animation: cp-enfeite 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.4s both;
 }
 @keyframes cp-enfeite {
   from {
-    transform: scale(0) rotate(-40deg);
+    transform: translateY(-12%) scale(0.9);
     opacity: 0;
   }
 }
@@ -459,12 +499,12 @@
   position: absolute;
   left: 52%;
   top: -18%;
-  width: 3.2%;
+  width: 2.2%;
   height: 92%;
   border-radius: 3px;
   background: linear-gradient(90deg, #8a9097, #f4f6f8 45%, #a3a9af);
   transform-origin: 50% 85%;
-  animation: cp-mexe 1.4s ease-in-out infinite;
+  animation: cp-mexe 2s ease-in-out infinite;
 }
 .cp__colher::before {
   content: '';
@@ -479,10 +519,10 @@
 @keyframes cp-mexe {
   0%,
   100% {
-    transform: translateX(-60%) rotate(-7deg);
+    transform: translateX(-40%) rotate(-4deg);
   }
   50% {
-    transform: translateX(60%) rotate(7deg);
+    transform: translateX(40%) rotate(4deg);
   }
 }
 
@@ -491,47 +531,19 @@
   position: absolute;
   left: 60%;
   top: -24%;
-  width: 6.5%;
+  width: 4%;
   height: 84%;
-  border-radius: 3px;
-  background:
-    linear-gradient(90deg, rgba(0, 0, 0, 0.12), transparent 40%, rgba(255, 255, 255, 0.4) 60%, rgba(0, 0, 0, 0.08)),
-    repeating-linear-gradient(150deg, #fffaf3 0 7px, #f0a17e 7px 13px);
-  rotate: 11deg;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #17110d, #4a3a30 40%, #2a201a 70%, #120d0a);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+  rotate: 9deg;
   transform-origin: bottom;
-  animation: cp-canudo 0.8s cubic-bezier(0.3, 1.4, 0.5, 1) both;
-}
-.cp--chocolate .cp__canudo {
-  background:
-    linear-gradient(90deg, rgba(0, 0, 0, 0.12), transparent 40%, rgba(255, 255, 255, 0.4) 60%, rgba(0, 0, 0, 0.08)),
-    repeating-linear-gradient(150deg, #fffaf3 0 7px, #8a4b27 7px 13px);
+  animation: cp-canudo 1s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes cp-canudo {
   from {
     transform: translateY(-60%);
     opacity: 0;
-  }
-}
-
-.cp__brilhos i {
-  position: absolute;
-  width: calc(var(--t) * 0.07);
-  aspect-ratio: 1;
-  background: #fff;
-  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
-  left: calc(8% + var(--i) * 16%);
-  top: calc(10% + var(--i) * 13%);
-  opacity: 0;
-  animation: cp-brilho 2.2s ease-in-out calc(var(--i) * 0.37s) infinite;
-}
-@keyframes cp-brilho {
-  50% {
-    opacity: 1;
-    transform: scale(1) rotate(45deg);
-  }
-  0%,
-  100% {
-    transform: scale(0.2);
   }
 }
 
@@ -542,4 +554,14 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01s !important;
   }
+}
+
+/* Copinho de frutas (sem bebida): copo mais baixo e largo */
+.cp--seco .cp__copo {
+  top: 36%;
+  left: 15%;
+  right: 15%;
+}
+.cp--seco .cp__fruta {
+  width: 30%;
 }

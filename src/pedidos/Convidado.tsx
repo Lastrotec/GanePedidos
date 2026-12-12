@@ -566,16 +566,17 @@ function PassoEstilo({ produto, tema, onPronto, onMontar }: { produto: Produto; 
   return (
     <>
       <div className="lq-passo__cab">
+        <p className="lq-sobre lq-sobre--acento">{produto.nome}</p>
         <h2 className="lq-titulo">
           Escolha o <em>seu</em>
         </h2>
-        <p className="lq-ajuda">{produto.nome}</p>
+        <p className="lq-ajuda">Uma da casa ou do seu jeito</p>
       </div>
       <div className="lq-prontos">
         {(produto.prontos ?? []).map((x, i) => (
           <button key={x.id} type="button" className="lq-pronto lq-vidro" style={{ animationDelay: `${i * 60}ms` }} onClick={() => onPronto(x)}>
             <span className="lq-pronto__copo">
-              {x.img ? <img src={x.img} alt="" /> : produto.grupos.length ? <Copinho visual={visualDe(produto, x.escolhas)} tema={tema} tamanho={58} /> : <img src={produto.img} alt="" />}
+              {x.img ? <img src={x.img} alt="" /> : produto.grupos.length ? <Copinho visual={visualDe(produto, x.escolhas)} tema={tema} tamanho={60} /> : <img src={produto.img} alt="" />}
             </span>
             <span className="lq-pronto__txt">
               <strong>{x.nome}</strong>
@@ -627,6 +628,7 @@ function PassoGrupo({
   return (
     <>
       <div className="lq-passo__cab">
+        <p className="lq-sobre lq-sobre--acento">{produto.nome}</p>
         <h2 className="lq-titulo">
           {antes} <em>{destaque}</em>
         </h2>

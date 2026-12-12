@@ -5,7 +5,7 @@ import type { Efeito, Tema, Visual } from './cardapio'
  * Copo de vidro animado que mostra a bebida sendo montada.
  *  - montando: frutas caem, o líquido sobe, os adicionais escorrem
  *  - batendo:  em produção (colher de bar mexendo, bolhas subindo)
- *  - pronto:   canudo e brilho
+ *  - pronto:   canudo
  */
 export type ModoCopo = 'montando' | 'batendo' | 'pronto'
 
@@ -34,7 +34,9 @@ export function Copinho({
       : fruta
         ? `color-mix(in oklab, ${fruta} 55%, transparent)`
         : 'transparent'
-  const nivel = temLiquido ? (v.extras.length ? 74 : 68) : calda ? 26 : fruta ? 18 : 0
+    // Copinho de frutas (tema chocolate): copo baixo, sem líquido, só a calda escolhida
+  const seco = tema === 'chocolate' && !temLiquido
+  const nivel = temLiquido ? (v.extras.length ? 74 : 68) : calda ? 34 : fruta && !seco ? 18 : 0
   // Até 3 fotos caindo no copo: cada fruta escolhida aparece
   const fotos = (v.frutas?.length ? v.frutas : v.fruta ? [v.fruta] : []).map((f) => f.img).filter((x): x is string => Boolean(x))
   const chave = fotos.join('|')
@@ -42,7 +44,7 @@ export function Copinho({
   const gas = v.liquido?.gas || modo === 'batendo'
 
   return (
-    <div className={`cp cp--${modo} cp--${tema}`} style={estilo} aria-hidden="true">
+    <div className={`cp cp--${modo} cp--${tema}${seco ? ' cp--seco' : ''}`} style={estilo} aria-hidden="true">
       <div className="cp__aura" />
       <div className="cp__sombra" />
       <div className="cp__copo">
@@ -76,7 +78,7 @@ export function Copinho({
           )}
 
           {v.extras.map((x, i) => (
-            <Extra key={`${x.efeito}-${i}`} efeito={x.efeito} cor={x.cor} i={i} />
+            <Extra key={`${x.efeito}-${i}`} efeito={x.efeito} cor={x.cor} img={x.img} i={i} />
           ))}
 
           {tema === 'chocolate' && temLiquido && <div className="cp__calda-borda" />}
@@ -91,19 +93,21 @@ export function Copinho({
         {v.fruta?.img && modo !== 'batendo' && <img src={v.fruta.img} alt="" className="cp__enfeite" key={`e-${chave}`} draggable={false} />}
       </div>
 
-      {modo === 'pronto' && (
-        <div className="cp__brilhos">
-          {Array.from({ length: 6 }, (_, i) => (
-            <i key={i} style={{ '--i': i } as CSSProperties} />
-          ))}
-        </div>
-      )}
     </div>
   )
 }
 
-function Extra({ efeito, cor, i }: { efeito: Efeito; cor?: string; i: number }) {
+function Extra({ efeito, cor, img, i }: { efeito: Efeito; cor?: string; img?: string; i: number }) {
   const estilo = { '--c': cor ?? '#fff', '--d': `${0.2 + i * 0.3}s` } as CSSProperties
+  // Folhas e pedacinhos com foto real: poucas peças pequenas, assentadas no copo
+  if (img && (efeito === 'folha' || efeito === 'pedaco'))
+    return (
+      <div className={`cp__fotos cp__fotos--${efeito} cp__fotos--${i % 2}`} style={estilo}>
+        {(efeito === 'folha' ? [0, 1] : [0, 1, 2]).map((k) => (
+          <img key={k} src={img} alt="" draggable={false} style={{ '--k': k } as CSSProperties} />
+        ))}
+      </div>
+    )
   if (efeito === 'calda')
     return (
       <div className="cp__calda" style={estilo}>

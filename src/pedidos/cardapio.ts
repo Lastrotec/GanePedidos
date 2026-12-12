@@ -383,7 +383,7 @@ export interface Visual {
   /** Todas as frutas escolhidas (copinho de frutas e fondue mostram cada uma). */
   frutas?: { img?: string; cor?: string }[]
   liquido?: { cor?: string; gas?: boolean }
-  extras: { efeito: Efeito; cor?: string }[]
+  extras: { efeito: Efeito; cor?: string; img?: string }[]
 }
 
 /** Como o item fica salvo e aparece para o garçom. */
@@ -576,7 +576,7 @@ export function visualDe(p: Produto, escolhas: Record<string, string[]>): Visual
       if (ops.length > 1) v.frutas = ops.map((o) => ({ img: o.img, cor: o.cor }))
     }
     if (g.tipo === 'liquido' && ops[0]) v.liquido = { cor: ops[0].cor, gas: ops[0].gas }
-    if (g.tipo === 'extra') for (const o of ops) v.extras.push({ efeito: o.efeito ?? 'pedaco', cor: o.cor })
+    if (g.tipo === 'extra') for (const o of ops) v.extras.push({ efeito: o.efeito ?? 'pedaco', cor: o.cor, img: o.img })
   }
   return v
 }
