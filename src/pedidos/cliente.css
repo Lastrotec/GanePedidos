@@ -521,7 +521,7 @@ html[data-tema] body {
   background: radial-gradient(closest-side, rgba(12, 7, 4, 0.55), transparent);
   z-index: 0;
 }
-.lq-fruta__img img {
+.lq-fruta__img > img {
   position: relative;
   z-index: 1;
   max-width: 100%;
@@ -540,7 +540,7 @@ html[data-tema] body {
   border-color: color-mix(in oklab, var(--acento) 80%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--acento) 45%, transparent);
 }
-.lq-fruta.is-on .lq-fruta__img img {
+.lq-fruta.is-on .lq-fruta__img > img {
   transform: scale(1.06);
 }
 .lq-marca {
@@ -1470,4 +1470,16 @@ html[data-tema] body {
 .lq-item__copo.lq-mini--copo {
   width: 60px;
   height: 66px;
+}
+
+/* Voltar sempre à mão: a barra do topo fica fixa ao rolar */
+.lq-barra--heroi {
+  position: fixed;
+}
+/* Palco proporcional à tela, para não sobrar rolagem em celular baixo */
+.lq-heroi--palco {
+  height: clamp(220px, 36svh, 300px);
+}
+.lq-montar .lq-heroi:not(.lq-heroi--palco) {
+  height: clamp(180px, 30svh, 236px);
 }

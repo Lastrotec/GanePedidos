@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Logo } from '../components/Logo'
-import { Copinho } from './Copinho'
+import { BananaCortada, Copinho } from './Copinho'
 import { api, ErroApi } from './api'
 import { prepararSom, tocarAviso } from './aviso'
 import {
@@ -503,7 +503,7 @@ function Montar({
         <img key={fotoTopo} src={fotoTopo} alt="" />
         {montandoCopo && produto && (
           <div className="lq-heroi__copo">
-            <Copinho visual={visualDe(produto, escolhas)} tema={tema} tamanho={150} />
+            <Copinho visual={visualDe(produto, escolhas)} tema={tema} tamanho={150} palito={produto.id === 'fondue'} />
           </div>
         )}
       </div>
@@ -666,7 +666,9 @@ function PassoGrupo({
               onClick={() => onTocar(o.id)}
               aria-pressed={escolhas.includes(o.id)}
             >
-              <span className="lq-fruta__img">{o.img && <img src={o.img} alt="" draggable={false} />}</span>
+              <span className="lq-fruta__img">
+                {o.img && (o.id === 'banana' && escolhas.includes(o.id) ? <BananaCortada src={o.img} /> : <img src={o.img} alt="" draggable={false} />)}
+              </span>
               <span className="lq-fruta__nome">{o.nome}</span>
               <span className="lq-marca">
                 <Check />
@@ -776,7 +778,7 @@ function Miniatura({ produto, escolhas, pronto, className }: { produto: Produto;
   const usarFoto = foto !== produto.img || !produto.grupos.length
   return (
     <span className={`lq-mini${usarFoto ? ' lq-mini--foto' : ' lq-mini--copo'}${className ? ` ${className}` : ''}`}>
-      {usarFoto ? <img src={foto} alt="" /> : <Copinho visual={visualDe(produto, escolhas)} tema={tema} tamanho={58} modo="pronto" />}
+      {usarFoto ? <img src={foto} alt="" /> : <Copinho visual={visualDe(produto, escolhas)} tema={tema} tamanho={58} modo="pronto" palito={produto.id === 'fondue'} />}
     </span>
   )
 }
@@ -1041,7 +1043,7 @@ function Acompanhar({ id, telefone, fundo, msgPronto, onNovo }: { id: string; te
         <div className={`lq-acomp__foto lq-heroi--palco${pronto ? ' is-pronto' : ''}`} aria-hidden="true">
           <img src={fundo} alt="" />
           <div className="lq-heroi__copo">
-            <Copinho visual={p.itens[0].visual} modo={pronto ? 'pronto' : etapa === 1 ? 'batendo' : 'montando'} tema={tema} tamanho={150} />
+            <Copinho visual={p.itens[0].visual} modo={pronto ? 'pronto' : etapa === 1 ? 'batendo' : 'montando'} tema={tema} tamanho={150} palito={p.itens[0].produtoId === 'fondue'} />
           </div>
         </div>
       ) : (
