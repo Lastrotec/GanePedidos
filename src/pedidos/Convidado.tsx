@@ -16,8 +16,8 @@ import {
   paginaPadrao,
   podeMontar,
   visualDoTema,
+  fotoDoItem,
   telefoneValido,
-  visualDe,
   type EstadoFila,
   type Grupo,
   type ItemEnviado,
@@ -28,7 +28,6 @@ import {
   type StatusPublico,
   type Tema,
 } from './cardapio'
-import { Copinho } from './Copinho'
 
 const CHAVE_PEDIDO = 'gane:pedido'
 const CHAVE_PERFIL = 'gane:perfil'
@@ -112,7 +111,7 @@ export function Convidado() {
 
   let conteudo: React.ReactNode
   if (tela === 'acompanhar' && pedidoId) {
-    conteudo = <Acompanhar id={pedidoId} tema={tema} telefone={perfil.telefone} msgPronto={pagina.pronto} onNovo={novoPedido} />
+    conteudo = <Acompanhar id={pedidoId} telefone={perfil.telefone} msgPronto={pagina.pronto} onNovo={novoPedido} />
   } else if (!fila) {
     conteudo = <div className="lq-carregando">{erroFila || <span className="lq-gira" />}</div>
   } else if (!fila.evento) {
@@ -123,7 +122,7 @@ export function Convidado() {
     conteudo = (
       <Montar
         produtos={fila.produtos}
-        tema={tema}
+        fundo={pagina.fundo}
         pausado={fila.pausado}
         onVoltar={() => setTela(sacola.length ? 'revisar' : 'entrada')}
         onPronto={(item) => {
@@ -140,7 +139,6 @@ export function Convidado() {
         perfil={perfil}
         eventoId={fila.evento.id}
         mesa={mesa}
-        tema={tema}
         onRemover={(i) => setSacola((s) => s.filter((_, j) => j !== i))}
         onMais={() => setTela('montar')}
         onEditarPerfil={() => setTela('entrada')}
@@ -408,13 +406,13 @@ const SUB_LIQUIDO: Record<string, string> = {
 
 function Montar({
   produtos,
-  tema,
+  fundo,
   pausado,
   onVoltar,
   onPronto,
 }: {
   produtos: Produto[]
-  tema: Tema
+  fundo: string
   pausado: boolean
   onVoltar: () => void
   onPronto: (item: ItemEnviado) => void
@@ -435,7 +433,9 @@ function Montar({
     ...grupos,
   ]
   const atual = passos[passo]
-  const visual = produto && produto.grupos.length && (grupos.length || Object.keys(escolhas).length) ? visualDe(produto, escolhas) : undefined
+  // Foto do topo: a do sabor escolhido, se houver; senão a do evento
+  const foto = produto && (atual !== 'produto' && atual !== 'estilo') ? fotoDoItem(produto, escolhas) : fundo
+  const fotoTopo = produto && foto !== produto.img ? foto : fundo
   const completo = (g: Grupo) => (escolhas[g.id]?.length ?? 0) >= g.min
 
   const irPara = (prox: number) => {
@@ -481,19 +481,20 @@ function Montar({
 
   return (
     <main className="lq-tela lq-montar" onTouchStart={aoTocar} onTouchEnd={aoSoltar}>
-      <header className="lq-barra">
+      <div className="lq-heroi" aria-hidden="true">
+        <img key={fotoTopo} src={fotoTopo} alt="" />
+      </div>
+      <header className="lq-barra lq-barra--heroi">
         <Voltar onClick={voltar} />
-        <div className="lq-progresso" aria-label={`Passo ${passo + 1} de ${passos.length}`}>
-          {passos.map((_, i) => (
-            <span key={i} className={i <= passo ? 'is-on' : ''} />
-          ))}
-        </div>
         <span className="lq-passos">
-          {passo + 1}/{passos.length}
+          Passo {passo + 1} de {passos.length}
         </span>
       </header>
-
-      <div className="lq-palco-copo">{visual ? <Copinho visual={visual} tema={tema} tamanho={140} /> : <div className="lq-copo-vazio" />}</div>
+      <div className="lq-progresso" aria-hidden="true">
+        {passos.map((_, i) => (
+          <span key={i} className={i <= passo ? 'is-on' : ''} />
+        ))}
+      </div>
 
       {pausado && <p className="lq-alerta lq-vidro">Muitos pedidos agora. O preparo pode demorar um pouco mais.</p>}
 
@@ -536,7 +537,6 @@ function Montar({
         ) : atual === 'estilo' ? (
           produto && <PassoEstilo
             produto={produto}
-            tema={tema}
             onPronto={(x) => onPronto({ produtoId: produto.id, prontoId: x.id, escolhas: x.escolhas })}
             onMontar={() => {
               setMontando(true)
@@ -550,7 +550,6 @@ function Montar({
             g={atual}
             produto={produto!}
             escolhas={escolhas}
-            tema={tema}
             ultimo={passo === passos.length - 1}
             onTocar={(id) => tocar(atual, id)}
             onSeguir={() => irPara(passo + 1)}
@@ -562,7 +561,7 @@ function Montar({
 }
 
 /** Opções prontas do produto, com um toque; e "Montar do meu jeito". */
-function PassoEstilo({ produto, tema, onPronto, onMontar }: { produto: Produto; tema: Tema; onPronto: (x: Pronto) => void; onMontar: () => void }) {
+function PassoEstilo({ produto, onPronto, onMontar }: { produto: Produto; onPronto: (x: Pronto) => void; onMontar: () => void }) {
   return (
     <>
       <div className="lq-passo__cab">
@@ -575,9 +574,7 @@ function PassoEstilo({ produto, tema, onPronto, onMontar }: { produto: Produto; 
       <div className="lq-prontos">
         {(produto.prontos ?? []).map((x, i) => (
           <button key={x.id} type="button" className="lq-pronto lq-vidro" style={{ animationDelay: `${i * 60}ms` }} onClick={() => onPronto(x)}>
-            <span className="lq-pronto__copo">
-              {x.img ? <img src={x.img} alt="" /> : produto.grupos.length ? <Copinho visual={visualDe(produto, x.escolhas)} tema={tema} tamanho={60} /> : <img src={produto.img} alt="" />}
-            </span>
+            <Miniatura produto={produto} escolhas={x.escolhas} pronto={x} className="lq-pronto__copo" />
             <span className="lq-pronto__txt">
               <strong>{x.nome}</strong>
               <small>{x.descricao || descreverEscolhas(produto, x.escolhas).join(' · ')}</small>
@@ -608,7 +605,6 @@ function PassoGrupo({
   g,
   produto,
   escolhas: todas,
-  tema,
   ultimo,
   onTocar,
   onSeguir,
@@ -616,7 +612,6 @@ function PassoGrupo({
   g: Grupo
   produto: Produto
   escolhas: Record<string, string[]>
-  tema: Tema
   ultimo: boolean
   onTocar: (id: string) => void
   onSeguir: () => void
@@ -657,21 +652,16 @@ function PassoGrupo({
       )}
 
       {g.tipo === 'liquido' && (
-        <div className="lq-bases">
-          {g.opcoes.map((o, i) => {
-            const prev = { ...visualDe(produto, { ...todas, [g.id]: [o.id] }), extras: [] }
+        <div className="lq-vidro lq-extras">
+          {g.opcoes.map((o) => {
+            const on = escolhas.includes(o.id)
             return (
-              <button
-                key={o.id}
-                type="button"
-                className={`lq-base lq-vidro${escolhas.includes(o.id) ? ' is-on' : ''}`}
-                style={{ animationDelay: `${i * 60}ms` }}
-                onClick={() => onTocar(o.id)}
-                aria-pressed={escolhas.includes(o.id)}
-              >
-                <Copinho visual={prev} tema={tema} tamanho={64} />
-                <strong>{o.nome}</strong>
-                <small>{SUB_LIQUIDO[o.id] ?? (o.gas ? 'Com gás' : 'Sem gás')}</small>
+              <button key={o.id} type="button" className={`lq-extra lq-extra--radio${on ? ' is-on' : ''}`} onClick={() => onTocar(o.id)} aria-pressed={on}>
+                <IconeExtra o={o} />
+                <span className="lq-extra__txt">
+                  {o.nome}
+                  <small>{SUB_LIQUIDO[o.id] ?? (o.gas ? 'Com gás' : 'Sem gás')}</small>
+                </span>
                 <span className="lq-marca">
                   <Check />
                 </span>
@@ -687,9 +677,16 @@ function PassoGrupo({
             {g.opcoes.map((o) => {
               const on = escolhas.includes(o.id)
               return (
-                <button key={o.id} type="button" className={`lq-extra${on ? ' is-on' : ''}`} disabled={!on && escolhas.length >= g.max} onClick={() => onTocar(o.id)} aria-pressed={on}>
+                <button
+                  key={o.id}
+                  type="button"
+                  className={`lq-extra${g.max === 1 ? ' lq-extra--radio' : ''}${on ? ' is-on' : ''}`}
+                  disabled={!on && g.max > 1 && escolhas.length >= g.max}
+                  onClick={() => onTocar(o.id)}
+                  aria-pressed={on}
+                >
                   <IconeExtra o={o} />
-                  <span>{o.nome}</span>
+                  <span className="lq-extra__txt">{o.nome}</span>
                   <span className="lq-marca">
                     <Check />
                   </span>
@@ -697,19 +694,65 @@ function PassoGrupo({
               )
             })}
           </div>
-          <button className="lq-btn" type="button" onClick={onSeguir} disabled={escolhas.length < g.min}>
-            {escolhas.length < g.min ? 'Escolha uma opção' : escolhas.length ? (ultimo ? 'Adicionar ao pedido' : 'Continuar') : 'Sem adicionais'}
-            <Seta />
-          </button>
         </>
       )}
 
-      {g.tipo !== 'extra' && g.max > 1 && (
-        <button className="lq-btn" type="button" disabled={escolhas.length < g.min} onClick={onSeguir}>
-          Continuar <Seta />
-        </button>
-      )}
+      <div className="lq-pe">
+        <Composicao produto={produto} escolhas={todas} />
+        {(g.tipo === 'extra' || g.max > 1) && (
+          <button className="lq-btn" type="button" onClick={onSeguir} disabled={escolhas.length < g.min}>
+            {escolhas.length < g.min
+              ? g.max > 1
+                ? `Escolha até ${g.max}`
+                : 'Escolha uma opção'
+              : g.tipo === 'extra' && !escolhas.length
+                ? 'Sem adicionais'
+                : ultimo
+                  ? 'Adicionar ao pedido'
+                  : 'Continuar'}
+            <Seta />
+          </button>
+        )}
+      </div>
     </>
+  )
+}
+
+/** O que já foi escolhido, em miniaturas reais e texto curto. */
+function Composicao({ produto, escolhas }: { produto: Produto; escolhas: Record<string, string[]> }) {
+  const ops = produto.grupos.flatMap((g) => (escolhas[g.id] ?? []).map((id) => g.opcoes.find((o) => o.id === id)).filter((o): o is Opcao => Boolean(o)))
+  if (!ops.length) return null
+  const principais = produto.grupos.filter((g) => g.tipo !== 'extra').flatMap((g) => (escolhas[g.id] ?? []).map((id) => g.opcoes.find((o) => o.id === id)?.nome ?? ''))
+  const extras = produto.grupos.filter((g) => g.tipo === 'extra').flatMap((g) => (escolhas[g.id] ?? []).map((id) => g.opcoes.find((o) => o.id === id)?.nome ?? ''))
+  return (
+    <div className="lq-comp" aria-live="polite">
+      <span className="lq-comp__fotos">
+        {ops.slice(0, 5).map((o) => (
+          <span key={o.id} className="lq-comp__foto">
+            {o.img ? <img src={o.img} alt="" /> : <i style={{ background: o.cor ?? '#ccc' }} />}
+          </span>
+        ))}
+      </span>
+      <span className="lq-comp__txt">
+        <strong>{(principais.length ? principais : extras).filter(Boolean).join(' · ')}</strong>
+        {principais.length > 0 && extras.length > 0 && <small>{extras.join(' · ')}</small>}
+      </span>
+    </div>
+  )
+}
+
+/** Foto real do item: a da receita ou do sabor (cobre o quadro) ou o recorte da fruta principal. */
+function Miniatura({ produto, escolhas, pronto, className }: { produto: Produto; escolhas: Record<string, string[]>; pronto?: Pronto; className?: string }) {
+  const foto = fotoDoItem(produto, escolhas, pronto)
+  const fruta = produto.grupos
+    .filter((g) => g.tipo === 'fruta')
+    .flatMap((g) => (escolhas[g.id] ?? []).map((id) => g.opcoes.find((o) => o.id === id)?.img))
+    .find(Boolean)
+  const usarFoto = foto !== produto.img || !fruta
+  return (
+    <span className={`lq-mini${usarFoto ? ' lq-mini--foto' : ''}${className ? ` ${className}` : ''}`}>
+      <img src={usarFoto ? foto : fruta} alt="" />
+    </span>
   )
 }
 
@@ -730,7 +773,6 @@ function Revisar({
   perfil,
   eventoId,
   mesa,
-  tema,
   onRemover,
   onMais,
   onEditarPerfil,
@@ -741,7 +783,6 @@ function Revisar({
   perfil: Perfil
   eventoId: string
   mesa: string
-  tema: Tema
   onRemover: (i: number) => void
   onMais: () => void
   onEditarPerfil: () => void
@@ -789,7 +830,7 @@ function Revisar({
           const pr = it.prontoId ? p.prontos?.find((x) => x.id === it.prontoId) : undefined
           return (
             <li key={i} className="lq-item lq-vidro" style={{ animationDelay: `${i * 70}ms` }}>
-              <div className="lq-item__copo">{p.grupos.length ? <Copinho visual={visualDe(p, it.escolhas)} tema={tema} tamanho={54} /> : <img src={p.img} alt="" />}</div>
+              <Miniatura produto={p} escolhas={it.escolhas} pronto={pr} className="lq-item__copo" />
               <div className="lq-item__txt">
                 <strong>{pr ? pr.nome : p.nome}</strong>
                 <span>{[pr ? p.nome : '', ...descreverEscolhas(p, it.escolhas)].filter(Boolean).join(' · ')}</span>
@@ -833,7 +874,7 @@ function Revisar({
 
 const ETAPAS = ['Recebido', 'Preparando', 'Pronto']
 
-function Acompanhar({ id, tema, telefone, msgPronto, onNovo }: { id: string; tema: Tema; telefone: string; msgPronto: string; onNovo: () => void }) {
+function Acompanhar({ id, telefone, msgPronto, onNovo }: { id: string; telefone: string; msgPronto: string; onNovo: () => void }) {
   const [p, setP] = useState<StatusPublico | null>(null)
   const [erro, setErro] = useState('')
   // Aviso do WhatsApp: aparece uma vez por pedido, logo que ele é feito
@@ -922,7 +963,6 @@ function Acompanhar({ id, tema, telefone, msgPronto, onNovo }: { id: string; tem
     )
   }
 
-  const primeiro = p.itens.find((l) => l.visual)
   const pronto = p.status === 'pronto'
   const etapa = pronto ? 3 : p.status === 'preparando' ? 1 : 0
 
@@ -932,12 +972,8 @@ function Acompanhar({ id, tema, telefone, msgPronto, onNovo }: { id: string; tem
         <Logo tone="dark" className="lq-logo" />
       </header>
 
-      <div className="lq-acomp__copo">
-        {primeiro?.visual ? (
-          <Copinho visual={primeiro.visual} modo={pronto ? 'pronto' : etapa === 1 ? 'batendo' : 'montando'} tema={tema} tamanho={150} />
-        ) : (
-          <img className={`lq-acomp__foto${pronto ? '' : ' is-batendo'}`} src={p.itens[0]?.img} alt="" />
-        )}
+      <div className={`lq-acomp__foto${pronto ? ' is-pronto' : etapa === 1 ? ' is-preparando' : ''}`} aria-hidden="true">
+        <img src={p.itens[0]?.img} alt="" />
       </div>
 
       <section className="lq-vidro lq-status">

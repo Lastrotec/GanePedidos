@@ -1911,3 +1911,6 @@
     margin-left: auto;
   }
 }
+.gc-img--foto img {
+  object-fit: cover;
+}

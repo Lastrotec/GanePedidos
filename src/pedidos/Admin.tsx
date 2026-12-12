@@ -310,7 +310,23 @@ type Envio = { arquivo: File; previa: string; transparente: boolean; recortada?:
  * Botão de imagem do cardápio. Ao escolher um arquivo, pergunta se é para
  * remover o fundo (feito no próprio navegador) ou enviar como está.
  */
-function Imagem({ pin, src, onChange, falha, recorte = true }: { pin: string; src?: string; onChange: (url: string) => void; falha: (e: unknown) => void; recorte?: boolean }) {
+function Imagem({
+  pin,
+  src,
+  onChange,
+  falha,
+  recorte = true,
+  rotulo = '+ PNG',
+  dica,
+}: {
+  pin: string
+  src?: string
+  onChange: (url: string) => void
+  falha: (e: unknown) => void
+  recorte?: boolean
+  rotulo?: string
+  dica?: string
+}) {
   const [enviando, setEnviando] = useState(false)
   const [envio, setEnvio] = useState<Envio | null>(null)
 
@@ -327,7 +343,7 @@ function Imagem({ pin, src, onChange, falha, recorte = true }: { pin: string; sr
     setEnvio((e) => (e ? { ...e, etapa: 'enviando', erro: undefined } : e))
     try {
       const { prepararImagem } = await import('./recorte')
-      const { url } = await api.upload(pin, preparar ? await prepararImagem(blob) : blob)
+      const { url } = await api.upload(pin, preparar ? await prepararImagem(blob, recorte ? 800 : 1400) : blob)
       onChange(url)
       fechar()
     } catch (err) {
@@ -396,8 +412,8 @@ function Imagem({ pin, src, onChange, falha, recorte = true }: { pin: string; sr
 
   return (
     <>
-      <label className={`gc-img${enviando ? ' is-enviando' : ''}`} title={recorte ? 'Trocar imagem (dá para remover o fundo)' : 'Trocar imagem'}>
-        {src ? <img src={src} alt="" /> : <span>+ PNG</span>}
+      <label className={`gc-img${enviando ? ' is-enviando' : ''}${recorte ? '' : ' gc-img--foto'}`} title={dica ?? (recorte ? 'Trocar imagem (dá para remover o fundo)' : 'Trocar imagem')}>
+        {src ? <img src={src} alt="" /> : <span>{rotulo}</span>}
         <input
           type="file"
           accept="image/png,image/webp,image/jpeg"
@@ -663,6 +679,17 @@ function GrupoEditor({
         {g.opcoes.map((o, oi) => (
           <div key={o.id} className="gc-op">
             <Imagem pin={pin} src={o.img} falha={falha} onChange={(url) => mudarOp(oi, (x) => (x.img = url))} />
+            {g.tipo === 'fruta' && (
+              <Imagem
+                pin={pin}
+                recorte={false}
+                rotulo="+ Foto"
+                dica="Foto do produto pronto com este sabor. Aparece no topo quando o convidado escolhe."
+                src={o.foto}
+                falha={falha}
+                onChange={(url) => mudarOp(oi, (x) => (x.foto = url))}
+              />
+            )}
             <input value={o.nome} onChange={(e) => mudarOp(oi, (x) => (x.nome = e.target.value))} aria-label="Nome" />
             <input type="color" value={o.cor ?? '#ffb627'} onChange={(e) => mudarOp(oi, (x) => (x.cor = e.target.value))} aria-label="Cor na animação" title="Cor na animação" />
             {g.tipo === 'liquido' && (

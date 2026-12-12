@@ -15,6 +15,8 @@ export interface Opcao {
   id: string
   nome: string
   img?: string
+  /** Foto do produto pronto com esta opção (ex.: a Aroska de morango). Aparece no topo ao escolher. */
+  foto?: string
   /** Cor usada na animação (líquido, calda, pó). */
   cor?: string
   /** Bases com gás ganham bolhinhas na animação. */
@@ -581,6 +583,17 @@ export function visualDe(p: Produto, escolhas: Record<string, string[]>): Visual
   return v
 }
 
+/** Foto real do item: a da opção pronta, a do sabor escolhido (primeira opção com foto) ou a do produto. */
+export function fotoDoItem(p: Produto, escolhas: Record<string, string[]>, pronto?: Pronto): string {
+  if (pronto?.img) return pronto.img
+  for (const g of p.grupos)
+    for (const id of escolhas[g.id] ?? []) {
+      const f = g.opcoes.find((o) => o.id === id)?.foto
+      if (f) return f
+    }
+  return p.img
+}
+
 /** Valida o carrinho contra o cardápio ativo do evento. Junta itens iguais. */
 export function validarItens(entrada: unknown, ativos: Produto[]): LinhaPedido[] | string {
   if (!Array.isArray(entrada) || entrada.length === 0) return 'Escolha pelo menos um item.'
@@ -617,7 +630,7 @@ export function validarItens(entrada: unknown, ativos: Produto[]): LinhaPedido[]
         ...(pronto ? { pronto: pronto.nome } : {}),
         qtd: 1,
         detalhes,
-        img: pronto?.img ?? p.img,
+        img: fotoDoItem(p, escolhas, pronto),
         visual: p.grupos.length ? visualDe(p, escolhas) : undefined,
       })
   }
@@ -677,10 +690,12 @@ export function validarCatalogo(entrada: unknown): Produto[] | string {
         const nomeOp = txt(bo.nome, 30)
         if (!nomeOp) return `Toda opção precisa de nome (${nome}).`
         if (bo.img !== undefined && !imgOk(bo.img)) return `Imagem inválida em ${nomeOp}.`
+        if (bo.foto !== undefined && bo.foto !== '' && !imgOk(bo.foto)) return `Foto inválida em ${nomeOp}.`
         opcoes.push({
           id: bo.id!,
           nome: nomeOp,
           ...(bo.img ? { img: bo.img } : {}),
+          ...(bo.foto ? { foto: bo.foto } : {}),
           ...(corOk(bo.cor) ? { cor: bo.cor } : {}),
           ...(bo.gas ? { gas: true } : {}),
           ...(EFEITOS.includes(bo.efeito as Efeito) ? { efeito: bo.efeito } : {}),

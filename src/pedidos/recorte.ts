@@ -35,10 +35,10 @@ const tela = (l: number, a: number) => {
 }
 const ctx = (c: HTMLCanvasElement) => c.getContext('2d', { willReadFrequently: true })!
 
-/** Desenha a imagem com no máximo 800 px no maior lado. */
-async function desenhar(arquivo: Blob): Promise<HTMLCanvasElement> {
+/** Desenha a imagem com no máximo 800 px (ou o pedido) no maior lado. */
+async function desenhar(arquivo: Blob, maiorLado = MAIOR_LADO): Promise<HTMLCanvasElement> {
   const bmp = await createImageBitmap(arquivo)
-  const escala = Math.min(1, MAIOR_LADO / Math.max(bmp.width, bmp.height))
+  const escala = Math.min(1, maiorLado / Math.max(bmp.width, bmp.height))
   const c = tela(Math.max(1, Math.round(bmp.width * escala)), Math.max(1, Math.round(bmp.height * escala)))
   ctx(c).drawImage(bmp, 0, 0, c.width, c.height)
   bmp.close()
@@ -104,8 +104,8 @@ async function paraBlob(c: HTMLCanvasElement): Promise<Blob> {
 }
 
 /** Prepara para envio sem mexer no fundo: reduz e, se houver transparência, corta as bordas vazias. */
-export async function prepararImagem(arquivo: Blob): Promise<Blob> {
-  return paraBlob(aparar(await desenhar(arquivo)))
+export async function prepararImagem(arquivo: Blob, maiorLado = MAIOR_LADO): Promise<Blob> {
+  return paraBlob(aparar(await desenhar(arquivo, maiorLado)))
 }
 
 /** Remove o fundo e devolve a imagem recortada (WebP/PNG com transparência). */
