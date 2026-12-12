@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 
 /**
@@ -38,6 +38,8 @@ function apiLocal(): Plugin {
   }
 }
 
-export default defineConfig({
-  plugins: [react(), apiLocal()],
+export default defineConfig(({ mode }) => {
+  // `npm run dev:banco` usa o Supabase de verdade (chaves em .env.local). `npm run dev` usa memória.
+  if (process.env.USAR_SUPABASE === '1') Object.assign(process.env, loadEnv(mode, process.cwd(), 'SUPABASE_'))
+  return { plugins: [react(), apiLocal()] }
 })

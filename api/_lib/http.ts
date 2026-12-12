@@ -12,7 +12,7 @@ export const erro = (mensagem: string, status = 400) => json({ erro: mensagem },
 /** Em produção sem banco configurado, nada funciona: avisa claramente. */
 export function semBanco(): Response | null {
   if (emProducao && !temBanco) {
-    return erro('Banco de pedidos não configurado. Conecte um Upstash Redis ao projeto na Vercel.', 503)
+    return erro('Banco de pedidos não configurado (SUPABASE_URL / SUPABASE_SECRET_KEY na Vercel).', 503)
   }
   return null
 }

@@ -1,50 +1,19 @@
 /**
  * Armazenamento dos pedidos.
  *
- * Em produção usa Redis (Upstash) pela API REST. As variáveis são criadas
- * automaticamente ao conectar um banco Upstash Redis ao projeto na Vercel:
- *   KV_REST_API_URL / KV_REST_API_TOKEN  (ou UPSTASH_REDIS_REST_URL / _TOKEN)
+ * Produção: Supabase (Postgres) pela API REST, com a chave secreta só no servidor.
+ *   Variáveis na Vercel: SUPABASE_URL e SUPABASE_SECRET_KEY
+ *   Tabelas: rode supabase/schema.sql uma vez no SQL Editor do Supabase.
  *
- * Sem essas variáveis, em desenvolvimento, usa memória local.
+ * Sem essas variáveis (desenvolvimento), usa memória local.
  */
 import { desligadosPadrao, type Pedido } from '../../src/pedidos/cardapio.js'
 
-const URL_REDIS = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL
-const TOKEN_REDIS = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN
+const SB_URL = process.env.SUPABASE_URL?.replace(/\/+$/, '')
+const SB_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
 
-export const temBanco = Boolean(URL_REDIS && TOKEN_REDIS)
+export const temBanco = Boolean(SB_URL && SB_KEY)
 export const emProducao = process.env.VERCEL_ENV === 'production' || process.env.VERCEL_ENV === 'preview'
-
-const K = {
-  seq: 'gane:seq',
-  ativos: 'gane:ativos',
-  pausado: 'gane:pausado',
-  desligados: 'gane:desligados',
-  pedido: (id: string) => `gane:pedido:${id}`,
-}
-/** Pedidos somem do banco 2 dias depois de criados. */
-const VALIDADE_S = 60 * 60 * 48
-
-type Cmd = (string | number)[]
-
-async function redis(cmds: Cmd[]): Promise<unknown[]> {
-  const r = await fetch(`${URL_REDIS}/pipeline`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${TOKEN_REDIS}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(cmds),
-  })
-  if (!r.ok) throw new Error(`Redis respondeu ${r.status}`)
-  const out = (await r.json()) as { result?: unknown; error?: string }[]
-  return out.map((o) => {
-    if (o.error) throw new Error(o.error)
-    return o.result
-  })
-}
-
-/* ---------- memória (só desenvolvimento) ---------- */
-const mem = (globalThis as unknown as { __ganeMem?: { seq: number; pedidos: Map<string, Pedido>; ativos: Set<string>; pausado: boolean; desligados: string[] | null } })
-mem.__ganeMem ??= { seq: 0, pedidos: new Map(), ativos: new Set(), pausado: false, desligados: null }
-const M = mem.__ganeMem
 
 export interface Store {
   proximoNumero(): Promise<number>
@@ -58,45 +27,112 @@ export interface Store {
   zerar(): Promise<void>
 }
 
-const redisStore: Store = {
+/* ---------------------------- Supabase ---------------------------- */
+
+async function sb<T>(caminho: string, init: RequestInit = {}): Promise<T> {
+  const r = await fetch(`${SB_URL}/rest/v1/${caminho}`, {
+    ...init,
+    headers: {
+      apikey: SB_KEY!,
+      Authorization: `Bearer ${SB_KEY}`,
+      'Content-Type': 'application/json',
+      ...(init.headers as Record<string, string>),
+    },
+  })
+  if (!r.ok) throw new Error(`Supabase ${r.status}: ${(await r.text()).slice(0, 200)}`)
+  const txt = await r.text()
+  return (txt ? JSON.parse(txt) : null) as T
+}
+
+interface Linha {
+  id: string
+  numero: number
+  nome: string
+  mesa: string
+  itens: Pedido['itens']
+  status: Pedido['status']
+  ativo: boolean
+  criado_em: number
+  pronto_em: number | null
+}
+
+const deLinha = (l: Linha): Pedido => ({
+  id: l.id,
+  numero: l.numero,
+  nome: l.nome,
+  mesa: l.mesa,
+  itens: l.itens,
+  status: l.status,
+  criadoEm: Number(l.criado_em),
+  prontoEm: l.pronto_em ? Number(l.pronto_em) : undefined,
+})
+
+async function lerConfig<T>(chave: string): Promise<T | undefined> {
+  const r = await sb<{ valor: T }[]>(`gane_config?chave=eq.${chave}&select=valor`)
+  return r[0]?.valor
+}
+async function gravarConfig(chave: string, valor: unknown) {
+  await sb('gane_config?on_conflict=chave', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({ chave, valor }),
+  })
+}
+
+const supabaseStore: Store = {
   async proximoNumero() {
-    const [n] = await redis([['INCR', K.seq]])
-    return Number(n)
+    return Number(await sb<number>('rpc/gane_proximo_numero', { method: 'POST', body: '{}' }))
   },
   async salvar(p, ativo) {
-    await redis([
-      ['SET', K.pedido(p.id), JSON.stringify(p), 'EX', VALIDADE_S],
-      ativo ? ['ZADD', K.ativos, p.numero, p.id] : ['ZREM', K.ativos, p.id],
-    ])
+    const linha: Linha = {
+      id: p.id,
+      numero: p.numero,
+      nome: p.nome,
+      mesa: p.mesa,
+      itens: p.itens,
+      status: p.status,
+      ativo,
+      criado_em: p.criadoEm,
+      pronto_em: p.prontoEm ?? null,
+    }
+    await sb('gane_pedidos?on_conflict=id', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(linha),
+    })
   },
   async buscar(id) {
-    const [v] = await redis([['GET', K.pedido(id)]])
-    return v ? (JSON.parse(String(v)) as Pedido) : null
+    const r = await sb<Linha[]>(`gane_pedidos?id=eq.${encodeURIComponent(id)}&select=*`)
+    return r[0] ? deLinha(r[0]) : null
   },
   async ativos() {
-    const [ids] = (await redis([['ZRANGE', K.ativos, 0, -1]])) as [string[]]
-    if (!ids.length) return []
-    const [vals] = (await redis([['MGET', ...ids.map(K.pedido)]])) as [(string | null)[]]
-    return vals.filter((v): v is string => Boolean(v)).map((v) => JSON.parse(v) as Pedido)
+    const r = await sb<Linha[]>('gane_pedidos?ativo=is.true&select=*&order=numero.asc')
+    return r.map(deLinha)
   },
   async pausado() {
-    const [v] = await redis([['GET', K.pausado]])
-    return v === '1'
+    return (await lerConfig<boolean>('pausado')) === true
   },
   async setPausado(v) {
-    await redis([v ? ['SET', K.pausado, '1'] : ['DEL', K.pausado]])
+    await gravarConfig('pausado', v)
   },
   async desligados() {
-    const [v] = await redis([['GET', K.desligados]])
-    return v ? (JSON.parse(String(v)) as string[]) : desligadosPadrao()
+    return (await lerConfig<string[]>('desligados')) ?? desligadosPadrao()
   },
   async setDesligados(v) {
-    await redis([['SET', K.desligados, JSON.stringify(v)]])
+    await gravarConfig('desligados', v)
   },
   async zerar() {
-    await redis([['DEL', K.seq, K.ativos, K.pausado]])
+    await sb('rpc/gane_zerar', { method: 'POST', body: '{}' })
   },
 }
+
+/* ---------------------- memória (desenvolvimento) ---------------------- */
+
+const g = globalThis as unknown as {
+  __ganeMem?: { seq: number; pedidos: Map<string, Pedido>; ativos: Set<string>; pausado: boolean; desligados: string[] | null }
+}
+g.__ganeMem ??= { seq: 0, pedidos: new Map(), ativos: new Set(), pausado: false, desligados: null }
+const M = g.__ganeMem
 
 const memStore: Store = {
   async proximoNumero() {
@@ -133,4 +169,4 @@ const memStore: Store = {
   },
 }
 
-export const store: Store = temBanco ? redisStore : memStore
+export const store: Store = temBanco ? supabaseStore : memStore

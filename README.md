@@ -79,9 +79,14 @@ O convidado só vai ao carrinho buscar quando está pronto.
 - **Cardápio, limites e sabores:** `src/pedidos/cardapio.ts`
   (máximo de itens por pedido e de pedidos em preparo antes de pausar sozinho).
 - **API:** funções da Vercel em `api/` (`/api/pedidos` e `/api/fila`).
-- **Banco:** Redis (Upstash). Na Vercel: *Storage → Create Database → Upstash for Redis*
-  e conecte ao projeto. As variáveis `KV_REST_API_URL` e `KV_REST_API_TOKEN` são criadas sozinhas.
+- **Banco:** Supabase. Rode `supabase/schema.sql` uma vez no *SQL Editor* do Supabase e
+  configure na Vercel `SUPABASE_URL` e `SUPABASE_SECRET_KEY` (a chave secreta fica só no servidor).
 - **PIN do garçom:** variável de ambiente `GARCOM_PIN` no projeto da Vercel.
 
 Em desenvolvimento (`npm run dev`) a API roda junto com o Vite, guarda tudo em memória
-e o PIN é `1234`.
+e o PIN é `1234`. Para usar o Supabase de verdade localmente, crie `.env.local` com
+`SUPABASE_URL` e `SUPABASE_SECRET_KEY` e rode `npm run dev:banco`.
+
+- **Cardápio do evento:** no painel do garçom, aba *Cardápio do evento*, ligue/desligue
+  frutas, bases, adicionais e produtos. As frutas ficam em `public/frutas/*.png`
+  (ilustrações próprias; o fonte em SVG e o gerador estão em `design/frutas/`).

@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "dev:banco": "USAR_SUPABASE=1 vite"
   },
   "dependencies": {
     "@fontsource-variable/montserrat": "^5.3.0",
