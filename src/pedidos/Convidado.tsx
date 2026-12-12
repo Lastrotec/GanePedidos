@@ -8,6 +8,7 @@ import {
   formatarTelefone,
   limites,
   limparTelefone,
+  paginaPadrao,
   podeMontar,
   telefoneValido,
   visualDe,
@@ -25,7 +26,6 @@ import { Copinho } from './Copinho'
 
 const CHAVE_PEDIDO = 'gane:pedido'
 const CHAVE_PERFIL = 'gane:perfil'
-const FOTO: Record<Tema, string> = { refresh: '/images/drinks-800.webp', chocolate: '/images/fondue-800.webp' }
 
 type Tela = 'entrada' | 'buscar' | 'montar' | 'revisar' | 'acompanhar'
 interface Perfil {
@@ -74,6 +74,12 @@ export function Convidado() {
   }, [eventoId])
 
   const tema: Tema = fila?.evento?.tema ?? 'refresh'
+  // Personalização do evento (textos, foto de fundo, cor), com o padrão do tema por baixo
+  const pagina = useMemo(() => {
+    const padrao = paginaPadrao(tema)
+    const p = fila?.evento?.pagina ?? {}
+    return { ...padrao, ...Object.fromEntries(Object.entries(p).filter(([, v]) => v)) } as typeof padrao
+  }, [tema, fila?.evento?.pagina])
   useEffect(() => {
     document.documentElement.dataset.tema = tema
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#0c0a09')
@@ -98,7 +104,7 @@ export function Convidado() {
 
   let conteudo: React.ReactNode
   if (tela === 'acompanhar' && pedidoId) {
-    conteudo = <Acompanhar id={pedidoId} tema={tema} onNovo={novoPedido} />
+    conteudo = <Acompanhar id={pedidoId} tema={tema} telefone={perfil.telefone} msgPronto={pagina.pronto} onNovo={novoPedido} />
   } else if (!fila) {
     conteudo = <div className="lq-carregando">{erroFila || <span className="lq-gira" />}</div>
   } else if (!fila.evento) {
@@ -139,7 +145,7 @@ export function Convidado() {
         fila={fila}
         perfil={perfil}
         mesa={mesa}
-        tema={tema}
+        pagina={pagina}
         onContinuar={(p) => {
           salvarPerfil(p)
           prepararSom()
@@ -151,9 +157,9 @@ export function Convidado() {
   }
 
   return (
-    <div className={`lq lq--${tema} lq--tela-${tela}`}>
+    <div className={`lq lq--${tema} lq--tela-${tela}`} style={fila?.evento?.pagina?.cor ? ({ '--acento': pagina.cor } as React.CSSProperties) : undefined}>
       <div className="lq-fundo" aria-hidden="true">
-        <img src={FOTO[tema]} alt="" />
+        <img src={pagina.fundo} alt="" />
       </div>
       <div className="lq__palco" key={tela}>
         {conteudo}
@@ -208,14 +214,14 @@ function Entrada({
   fila,
   perfil,
   mesa,
-  tema,
+  pagina,
   onContinuar,
   onBuscar,
 }: {
   fila: EstadoFila
   perfil: Perfil
   mesa: string
-  tema: Tema
+  pagina: ReturnType<typeof paginaPadrao>
   onContinuar: (p: Perfil) => void
   onBuscar: () => void
 }) {
@@ -224,12 +230,11 @@ function Entrada({
   const [tocado, setTocado] = useState(false)
   const telLimpo = limparTelefone(tel)
   const ok = nome.trim().length >= 2 && telefoneValido(telLimpo)
-  const chocolate = tema === 'chocolate'
 
   return (
     <main className="lq-entrada">
       <div className="lq-hero" aria-hidden="true">
-        <img src={FOTO[tema]} alt="" />
+        <img src={pagina.fundo} alt="" />
       </div>
       <header className="lq-topo">
         <Logo tone="dark" className="lq-logo" />
@@ -239,9 +244,9 @@ function Entrada({
       <section className="lq-folha lq-vidro">
         <p className="lq-sobre">{fila.evento?.nome}</p>
         <h1 className="lq-titulo lq-titulo--grande">
-          {chocolate ? 'Seu pedido,' : 'Sua Aroska,'} <em>sem fila.</em>
+          {pagina.titulo} <em>{pagina.destaque}</em>
         </h1>
-        <p className="lq-texto">Monte pelo celular. Avisamos no seu WhatsApp quando estiver pronto.</p>
+        <p className="lq-texto">{pagina.texto}</p>
 
         <form
           className="lq-form"
@@ -262,7 +267,7 @@ function Entrada({
             </label>
           </div>
           <button className="lq-btn" type="submit" disabled={fila.pausado}>
-            {fila.motivo === 'pausado' ? 'Pedidos pausados no momento' : fila.pausado ? 'Muitos pedidos agora, aguarde' : 'Fazer meu pedido'}
+            {fila.motivo === 'pausado' ? 'Pedidos pausados no momento' : fila.pausado ? 'Muitos pedidos agora, aguarde' : pagina.botao}
             {!fila.pausado && <Seta />}
           </button>
         </form>
@@ -781,9 +786,16 @@ function Revisar({
 
 const ETAPAS = ['Recebido', 'Preparando', 'Pronto']
 
-function Acompanhar({ id, tema, onNovo }: { id: string; tema: Tema; onNovo: () => void }) {
+function Acompanhar({ id, tema, telefone, msgPronto, onNovo }: { id: string; tema: Tema; telefone: string; msgPronto: string; onNovo: () => void }) {
   const [p, setP] = useState<StatusPublico | null>(null)
   const [erro, setErro] = useState('')
+  // Aviso do WhatsApp: aparece uma vez por pedido, logo que ele é feito
+  const chaveAviso = `gane:aviso-whats:${id}`
+  const [avisoVisto, setAvisoVisto] = useState(() => localStorage.getItem(chaveAviso) === '1')
+  const fecharAviso = () => {
+    localStorage.setItem(chaveAviso, '1')
+    setAvisoVisto(true)
+  }
   const anterior = useRef<StatusPedido | null>(null)
 
   const ler = useCallback(async () => {
@@ -906,19 +918,28 @@ function Acompanhar({ id, tema, onNovo }: { id: string; tema: Tema; onNovo: () =
         </ol>
 
         <p className="lq-texto lq-destaque">
-          {pronto ? 'Mostre o código no carrinho da Ganê.' : p.naFrente === 0 ? 'Você é o próximo.' : `${p.naFrente} ${p.naFrente === 1 ? 'pedido' : 'pedidos'} na sua frente.`}
+          {pronto ? msgPronto : p.naFrente === 0 ? 'Você é o próximo.' : `${p.naFrente} ${p.naFrente === 1 ? 'pedido' : 'pedidos'} na sua frente.`}
         </p>
       </section>
 
-      {!pronto && p.avisoWhats && (
-        <div className="lq-vidro lq-whats">
-          <span className="lq-whats__icone">
-            <IconeWhats />
-          </span>
-          <p>
-            <strong>Fique atento</strong>
-            Você vai receber o aviso no WhatsApp. Pode curtir a festa.
-          </p>
+      {!pronto && p.avisoWhats && !avisoVisto && (
+        <div className="lq-modal" role="dialog" aria-modal="true" aria-labelledby="lq-modal-titulo" onClick={fecharAviso}>
+          <div className="lq-modal__caixa lq-vidro" onClick={(e) => e.stopPropagation()}>
+            <span className="lq-modal__icone">
+              <IconeWhats />
+            </span>
+            <h2 id="lq-modal-titulo" className="lq-modal__titulo">
+              Fique de olho no <em>WhatsApp</em>
+            </h2>
+            <p className="lq-modal__texto">Assim que seu pedido ficar pronto, mandamos uma mensagem para</p>
+            {telefone && <strong className="lq-modal__tel">{formatarTelefone(telefone)}</strong>}
+            <p className="lq-modal__texto">
+              com o código <b>{p.codigo}</b>. Pode curtir a festa.
+            </p>
+            <button type="button" className="lq-btn" onClick={fecharAviso} autoFocus>
+              Ok, entendi
+            </button>
+          </div>
         </div>
       )}
 
@@ -933,6 +954,10 @@ function Acompanhar({ id, tema, onNovo }: { id: string; tema: Tema; onNovo: () =
           </li>
         ))}
       </ul>
+      {/* Pode pedir mais enquanto este é preparado (este continua em "Já pedi, quero acompanhar") */}
+      <button type="button" className="lq-mais" onClick={onNovo}>
+        + Fazer outro pedido
+      </button>
       {erro && <p className="lq-erro">{erro}</p>}
     </main>
   )

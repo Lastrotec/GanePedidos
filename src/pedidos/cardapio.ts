@@ -180,7 +180,7 @@ const frutasChocolate = (titulo: string, ajuda: string, max: number): Grupo => (
     fruta('kiwi', 'Kiwi', '#93c83f'),
     fruta('abacaxi', 'Abacaxi', '#ffd23f'),
     fruta('manga', 'Manga', '#ffad33'),
-    { id: 'banana', nome: 'Banana', cor: '#f3dc6b' },
+    fruta('banana', 'Banana', '#f3dc6b'),
     { id: 'marshmallow', nome: 'Marshmallow', cor: '#fff4f6', desligadaPadrao: true },
   ],
 })
@@ -233,6 +233,32 @@ export const TEMAS: { id: Tema; nome: string; descricao: string }[] = [
   { id: 'chocolate', nome: 'Chocolate', descricao: 'Chocolate escorrendo, para cascatas e fondue' },
 ]
 
+/** O que a equipe personaliza na página do convidado, por evento. Vazio = texto padrão. */
+export interface PaginaEvento {
+  /** "Sua Aroska," */
+  titulo?: string
+  /** Parte do título em destaque (cor de acento): "sem fila." */
+  destaque?: string
+  texto?: string
+  botao?: string
+  /** Mensagem quando fica pronto: "Mostre o código no carrinho da Ganê." */
+  pronto?: string
+  /** Foto de fundo (URL enviada pelo admin). */
+  fundo?: string
+  /** Cor de destaque (#rrggbb). */
+  cor?: string
+}
+
+export const paginaPadrao = (tema: Tema): Required<Omit<PaginaEvento, 'fundo' | 'cor'>> & { fundo: string; cor: string } => ({
+  titulo: tema === 'chocolate' ? 'Seu pedido,' : 'Sua Aroska,',
+  destaque: 'sem fila.',
+  texto: 'Monte pelo celular. Avisamos no seu WhatsApp quando estiver pronto.',
+  botao: 'Fazer meu pedido',
+  pronto: 'Mostre o código no carrinho da Ganê.',
+  fundo: tema === 'chocolate' ? '/images/fondue-800.webp' : '/images/drinks-800.webp',
+  cor: tema === 'chocolate' ? '#ecc097' : '#ffc978',
+})
+
 export interface Evento {
   /** Usado no link do QR: /pedido?e=<id>&mesa=3 */
   id: string
@@ -243,6 +269,7 @@ export interface Evento {
   pausado: boolean
   /** O que NÃO será servido neste evento. */
   desligados: string[]
+  pagina?: PaginaEvento
 }
 
 export const EVENTO_PADRAO = 'padrao'
@@ -373,7 +400,7 @@ export interface EstadoFila {
   /** Por que não está aceitando: a equipe pausou, ou a fila encheu. */
   motivo?: 'pausado' | 'cheio' | null
   emPreparo: number
-  evento: { id: string; nome: string; tema: Tema } | null
+  evento: { id: string; nome: string; tema: Tema; pagina?: PaginaEvento } | null
   produtos: Produto[]
 }
 
@@ -481,6 +508,26 @@ const imgOk = (v: unknown) => typeof v === 'string' && (/^\/[\w\-./]+$/.test(v) 
 const corOk = (v: unknown) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)
 const EFEITOS: Efeito[] = ['calda', 'po', 'folha', 'pedaco']
 const TIPOS: TipoGrupo[] = ['fruta', 'liquido', 'extra']
+
+/** Confere e limpa a personalização da página de um evento. */
+export function validarPagina(v: unknown): PaginaEvento {
+  const b = (v ?? {}) as Record<string, unknown>
+  const out: PaginaEvento = {}
+  const campos: [keyof PaginaEvento, number][] = [
+    ['titulo', 40],
+    ['destaque', 30],
+    ['texto', 140],
+    ['botao', 30],
+    ['pronto', 90],
+  ]
+  for (const [k, max] of campos) {
+    const t = txt(b[k], max)
+    if (t) out[k] = t
+  }
+  if (b.fundo && imgOk(b.fundo)) out.fundo = String(b.fundo)
+  if (corOk(b.cor)) out.cor = String(b.cor).toLowerCase()
+  return out
+}
 
 /** Confere e limpa um catálogo vindo do painel. */
 export function validarCatalogo(entrada: unknown): Produto[] | string {

@@ -8,7 +8,7 @@
  *   POST { acao: 'apagarTudo', confirmar: 'APAGAR' }  zera todos os pedidos
  *   GET  ?relatorio=<evento>              todos os pedidos do evento, para a planilha
  */
-import { EVENTO_PADRAO, novoEvento, slug, TEMAS, validarCatalogo, type Evento, type Tema } from '../src/pedidos/cardapio.js'
+import { EVENTO_PADRAO, novoEvento, slug, TEMAS, validarCatalogo, validarPagina, type Evento, type Tema } from '../src/pedidos/cardapio.js'
 import { erro, garcomAutorizado, json, semBanco } from './_lib/http.js'
 import { store } from './_lib/store.js'
 
@@ -55,6 +55,7 @@ export async function POST(req: Request): Promise<Response> {
       existente.data = data
       existente.tema = tema
       if (typeof corpo.evento.ativo === 'boolean') existente.ativo = corpo.evento.ativo
+      if (corpo.evento.pagina !== undefined) existente.pagina = validarPagina(corpo.evento.pagina)
     } else {
       let id = slug(nome) || 'evento'
       for (let n = 2; eventos.some((e) => e.id === id); n++) id = `${slug(nome)}-${n}`

@@ -22,7 +22,7 @@ export async function GET(req: Request): Promise<Response> {
     pausado: ev.pausado || emPreparo >= limites.maxPedidosAbertos,
     motivo: ev.pausado ? 'pausado' : emPreparo >= limites.maxPedidosAbertos ? 'cheio' : null,
     emPreparo,
-    evento: { id: ev.id, nome: ev.nome, tema: ev.tema ?? 'refresh' },
+    evento: { id: ev.id, nome: ev.nome, tema: ev.tema ?? 'refresh', ...(ev.pagina ? { pagina: ev.pagina } : {}) },
     produtos: cardapioAtivo(catalogo, ev.desligados),
   }
   return json(estado)

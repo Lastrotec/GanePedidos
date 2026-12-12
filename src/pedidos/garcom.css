@@ -1578,3 +1578,103 @@
 .gc-prontos > .gc-mini {
   justify-self: start;
 }
+
+/* Admin: página do convidado por evento */
+.gc-pagina-ev {
+  display: grid;
+  gap: 16px;
+}
+@media (min-width: 760px) {
+  .gc-pagina-ev {
+    grid-template-columns: 1fr 260px;
+  }
+}
+.gc-pagina-ev__campos {
+  display: grid;
+  gap: 10px;
+}
+.gc-campo {
+  display: grid;
+  gap: 4px;
+}
+.gc-campo > span,
+.gc-pagina-ev__foto > span {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--tinta2);
+}
+.gc-campo input {
+  width: 100%;
+}
+.gc-campo--cor {
+  grid-template-columns: auto 52px auto;
+  align-items: center;
+  justify-content: start;
+  gap: 10px;
+}
+.gc-campo--cor > span {
+  grid-column: 1 / -1;
+}
+.gc-campo--cor input {
+  width: 52px;
+  height: 40px;
+  padding: 2px;
+}
+.gc-pagina-ev__foto {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  justify-items: start;
+}
+.gc-previa {
+  width: 100%;
+  aspect-ratio: 9 / 14;
+  border-radius: 22px;
+  background: #2a1a12 center / cover no-repeat;
+  display: flex;
+  align-items: flex-end;
+  padding: 10px;
+  overflow: hidden;
+  box-shadow: 0 16px 30px -18px rgba(31, 21, 14, 0.6);
+}
+.gc-previa__folha {
+  width: 100%;
+  display: grid;
+  gap: 5px;
+  padding: 14px 12px;
+  border-radius: 18px;
+  color: #fff;
+  background: rgba(30, 16, 10, 0.55);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+.gc-previa__folha small {
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.gc-previa__folha strong {
+  font-size: 1rem;
+  line-height: 1.2;
+}
+.gc-previa__folha em {
+  font-style: normal;
+}
+.gc-previa__folha p {
+  margin: 0;
+  font-size: 0.68rem;
+  line-height: 1.35;
+  opacity: 0.75;
+}
+.gc-previa__folha span {
+  margin-top: 4px;
+  padding: 8px;
+  border-radius: 999px;
+  background: #fff8ee;
+  color: #24140c;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: center;
+}

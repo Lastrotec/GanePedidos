@@ -14,5 +14,6 @@ Recortadas (fundo removido) a partir de fotos do Wikimedia Commons. As versões 
 | uva.png | File:USDA Eat Healthy Food Group Gallery serving size medium bunch purple grapes.jpg | USDA | Domínio público |
 | manga.png | File:Mango on a white background.png | Ninjatacoshell | CC BY-SA 3.0 |
 | caju.png | File:Cashew apples.jpg | Abhishek Jacob | CC BY-SA 3.0 |
+| banana.png | File:Banana-Single.jpg | Evan-Amos | CC BY-SA 3.0 |
 
 Tangerina e melancia ainda usam ilustração própria.

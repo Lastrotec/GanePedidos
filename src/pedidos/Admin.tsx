@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Logo } from '../components/Logo'
 import { api, ErroApi } from './api'
-import { gruposAroska, slug, TEMAS, type Efeito, type Evento, type Grupo, type Opcao, type Pedido, type Produto, type Pronto, type Tema, type TipoGrupo } from './cardapio'
+import { gruposAroska, paginaPadrao, slug, TEMAS, type Efeito, type Evento, type Grupo, type Opcao, type PaginaEvento, type Pedido, type Produto, type Pronto, type Tema, type TipoGrupo } from './cardapio'
 import { EditorCardapio } from './EditorCardapio'
 import { Entrar } from './Garcom'
 
@@ -118,7 +118,7 @@ function Eventos({ pin, eventos, catalogo, setEventos, avisar, falha }: Comum & 
       </form>
 
       {eventos.map((ev) => {
-        const link = `${location.origin}/pedido?e=${ev.id}`
+        const link = `https://pedidos.ganeeventos.com.br/?e=${ev.id}`
         return (
           <section key={ev.id} className={`gc-bloco gc-ev${ev.ativo ? '' : ' is-off'} gc-ev--${ev.tema}`}>
             <div className="gc-ev__cab">
@@ -147,6 +147,8 @@ function Eventos({ pin, eventos, catalogo, setEventos, avisar, falha }: Comum & 
             </div>
             {aberto === ev.id && (
               <EditarEvento
+                pin={pin}
+                falha={falha}
                 ev={ev}
                 catalogo={catalogo}
                 onSalvar={async (d) => {
@@ -192,12 +194,16 @@ function Temas({ valor, onChange }: { valor: Tema; onChange: (t: Tema) => void }
 }
 
 function EditarEvento({
+  pin,
+  falha,
   ev,
   catalogo,
   onSalvar,
   onCardapio,
   onExcluir,
 }: {
+  pin: string
+  falha: (e: unknown) => void
   ev: Evento
   catalogo: Produto[]
   onSalvar: (e: Partial<Evento>) => Promise<void>
@@ -205,6 +211,14 @@ function EditarEvento({
   onExcluir?: () => void
 }) {
   const [f, setF] = useState({ nome: ev.nome, data: ev.data ?? '', tema: ev.tema })
+  const [pg, setPg] = useState<PaginaEvento>(ev.pagina ?? {})
+  const padrao = paginaPadrao(f.tema)
+  const campo = (k: 'titulo' | 'destaque' | 'texto' | 'botao' | 'pronto', rotulo: string, max: number) => (
+    <label className="gc-campo">
+      <span>{rotulo}</span>
+      <input value={pg[k] ?? ''} maxLength={max} placeholder={padrao[k]} onChange={(e) => setPg({ ...pg, [k]: e.target.value })} />
+    </label>
+  )
   return (
     <div className="gc-ev__editar">
       <div className="gc-linha">
@@ -212,8 +226,54 @@ function EditarEvento({
         <input type="date" value={f.data} onChange={(e) => setF({ ...f, data: e.target.value })} aria-label="Data" />
       </div>
       <Temas valor={f.tema} onChange={(tema) => setF({ ...f, tema })} />
+
+      <h3 className="gc-sub">Página do convidado</h3>
+      <p className="gc-editor__ajuda">Deixe em branco para usar o texto padrão (em cinza).</p>
+      <div className="gc-pagina-ev">
+        <div className="gc-pagina-ev__campos">
+          {campo('titulo', 'Título', 40)}
+          {campo('destaque', 'Destaque do título (colorido)', 30)}
+          {campo('texto', 'Texto abaixo do título', 140)}
+          {campo('botao', 'Botão', 30)}
+          {campo('pronto', 'Mensagem quando fica pronto', 90)}
+          <label className="gc-campo gc-campo--cor">
+            <span>Cor de destaque</span>
+            <input type="color" value={pg.cor ?? padrao.cor} onChange={(e) => setPg({ ...pg, cor: e.target.value })} />
+            {pg.cor && (
+              <button type="button" className="gc-mini" onClick={() => setPg({ ...pg, cor: undefined })}>
+                Usar padrão
+              </button>
+            )}
+          </label>
+        </div>
+        <div className="gc-pagina-ev__foto">
+          <span>Foto de fundo</span>
+          <Imagem pin={pin} src={pg.fundo ?? padrao.fundo} falha={falha} onChange={(url) => setPg({ ...pg, fundo: url })} />
+          {pg.fundo && (
+            <button type="button" className="gc-mini" onClick={() => setPg({ ...pg, fundo: undefined })}>
+              Usar foto padrão
+            </button>
+          )}
+          {/* Prévia */}
+          <div className="gc-previa" style={{ backgroundImage: `url(${pg.fundo ?? padrao.fundo})` }}>
+            <div className="gc-previa__folha">
+              <small>{f.nome}</small>
+              <strong>
+                {pg.titulo || padrao.titulo} <em style={{ color: pg.cor ?? padrao.cor }}>{pg.destaque || padrao.destaque}</em>
+              </strong>
+              <p>{pg.texto || padrao.texto}</p>
+              <span>{pg.botao || padrao.botao}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div className="gc-linha">
-        <button type="button" className="gc-btn gc-btn--acento" onClick={() => onSalvar({ id: ev.id, ativo: ev.ativo, nome: f.nome, data: f.data || undefined, tema: f.tema })}>
+        <button
+          type="button"
+          className="gc-btn gc-btn--acento"
+          onClick={() => onSalvar({ id: ev.id, ativo: ev.ativo, nome: f.nome, data: f.data || undefined, tema: f.tema, pagina: pg })}
+        >
           Salvar evento
         </button>
         {onExcluir && (
