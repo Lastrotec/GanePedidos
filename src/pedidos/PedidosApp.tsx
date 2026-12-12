@@ -1,5 +1,5 @@
 import './pedidos.css'
-import './convidado.css'
+import './cliente.css'
 import './copinho.css'
 import './garcom.css'
 import { Admin } from './Admin'

@@ -205,7 +205,8 @@ export function slug(texto: string): string {
 
 /* ------------------------------- Pedidos -------------------------------- */
 
-export type StatusPedido = 'novo' | 'pronto' | 'entregue' | 'cancelado'
+export type StatusPedido = 'novo' | 'preparando' | 'pronto' | 'entregue' | 'cancelado'
+export const emAndamento = (s: StatusPedido) => s === 'novo' || s === 'preparando'
 
 /** Como o convidado envia cada item. */
 export interface ItemEnviado {

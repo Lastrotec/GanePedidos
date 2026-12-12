@@ -3,7 +3,7 @@
  *   GET   público: cardápio ativo do evento, fila pausada?, quantos em preparo
  *   POST  garçom (PIN): { e, pausado?: boolean, encerrar?: true, desligados?: string[] }
  */
-import { cardapioAtivo, chaveOpcao, limites, type EstadoFila } from '../src/pedidos/cardapio.js'
+import { cardapioAtivo, chaveOpcao, emAndamento, limites, type EstadoFila } from '../src/pedidos/cardapio.js'
 import { erro, garcomAutorizado, json, semBanco } from './_lib/http.js'
 import { acharEvento, store } from './_lib/store.js'
 
@@ -16,7 +16,7 @@ export async function GET(req: Request): Promise<Response> {
     return json(vazio)
   }
   const [catalogo, ativos] = await Promise.all([store.catalogo(), store.ativos(ev.id)])
-  const emPreparo = ativos.filter((p) => p.status === 'novo').length
+  const emPreparo = ativos.filter((p) => emAndamento(p.status)).length
   const estado: EstadoFila = {
     pausado: ev.pausado || emPreparo >= limites.maxPedidosAbertos,
     emPreparo,

@@ -7,6 +7,7 @@
  *   PATCH ?id=...     garçom muda o status (PIN)    { status } ou { avisadoWhats: true }
  */
 import {
+  emAndamento,
   cardapioAtivo,
   gerarCodigo,
   limites,
@@ -53,7 +54,7 @@ export async function POST(req: Request): Promise<Response> {
   const ev = await acharEvento(typeof corpo.e === 'string' ? corpo.e : null)
   if (!ev || !ev.ativo) return erro('Este evento não está recebendo pedidos.', 409)
   const [catalogo, ativos] = await Promise.all([store.catalogo(), store.ativos(ev.id)])
-  const emPreparo = ativos.filter((p) => p.status === 'novo').length
+  const emPreparo = ativos.filter((p) => emAndamento(p.status)).length
   if (ev.pausado || emPreparo >= limites.maxPedidosAbertos) {
     return erro('Estamos com muitos pedidos agora. Tente de novo em alguns minutos.', 409)
   }
@@ -88,9 +89,9 @@ export async function GET(req: Request): Promise<Response> {
     const p = await store.buscar(id)
     if (!p) return erro('Pedido não encontrado.', 404)
     let naFrente = 0
-    if (p.status === 'novo') {
+    if (emAndamento(p.status)) {
       const ativos = await store.ativos(p.evento)
-      naFrente = ativos.filter((a) => a.status === 'novo' && a.criadoEm < p.criadoEm).length
+      naFrente = ativos.filter((a) => emAndamento(a.status) && a.criadoEm < p.criadoEm).length
     }
     const publico: StatusPublico = {
       codigo: p.codigo,
@@ -122,10 +123,12 @@ export async function GET(req: Request): Promise<Response> {
 }
 
 const PROXIMO: Record<StatusPedido, StatusPedido[]> = {
-  novo: ['pronto', 'cancelado'],
-  pronto: ['entregue', 'novo', 'cancelado'],
-  entregue: [],
-  cancelado: [],
+  novo: ['preparando', 'pronto', 'cancelado'],
+  preparando: ['pronto', 'novo', 'cancelado'],
+  pronto: ['entregue', 'preparando', 'cancelado'],
+  // Só para o "Desfazer" do painel
+  entregue: ['pronto'],
+  cancelado: ['novo', 'preparando', 'pronto'],
 }
 
 export async function PATCH(req: Request): Promise<Response> {
@@ -156,6 +159,6 @@ export async function PATCH(req: Request): Promise<Response> {
   } else {
     return erro('Nada para mudar.')
   }
-  await store.atualizar(p, p.status === 'novo' || p.status === 'pronto')
+  await store.atualizar(p, emAndamento(p.status) || p.status === 'pronto')
   return json(p)
 }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Logo } from '../components/Logo'
 import { api, ErroApi } from './api'
 import { prepararSom, tocarAviso } from './aviso'
-import { formatarTelefone, type Evento, type Pedido, type Produto, type StatusPedido } from './cardapio'
+import { type Evento, type Pedido, type Produto, type StatusPedido } from './cardapio'
 import { EditorCardapio } from './EditorCardapio'
 
 const CHAVE_PIN = 'gane:pin'
@@ -10,13 +10,15 @@ const CHAVE_EVENTO = 'gane:evento-garcom'
 
 /** Tela de PIN compartilhada pelo painel do garçom e pelo /admin. */
 export function Entrar({ titulo, onEntrou }: { titulo: string; onEntrou: (pin: string) => void }) {
-  const [pin, setPin] = useState(() => localStorage.getItem(CHAVE_PIN) ?? '')
+  const [pin, setPin] = useState('')
   const [erro, setErro] = useState('')
+  const [entrando, setEntrando] = useState(false)
   const tentou = useRef(false)
 
   const entrar = useCallback(
     async (valor: string) => {
       setErro('')
+      setEntrando(true)
       prepararSom()
       try {
         await api.admin(valor)
@@ -25,12 +27,14 @@ export function Entrar({ titulo, onEntrou }: { titulo: string; onEntrou: (pin: s
       } catch (e) {
         if (e instanceof ErroApi && e.status === 401) localStorage.removeItem(CHAVE_PIN)
         setErro(e instanceof ErroApi ? e.message : 'Erro ao entrar.')
+      } finally {
+        setEntrando(false)
       }
     },
     [onEntrou],
   )
 
-  // PIN já salvo neste aparelho: entra direto (só na abertura, não enquanto digita)
+  // PIN já salvo neste aparelho: entra direto
   useEffect(() => {
     const salvo = localStorage.getItem(CHAVE_PIN)
     if (salvo && !tentou.current) {
@@ -48,12 +52,12 @@ export function Entrar({ titulo, onEntrou }: { titulo: string; onEntrou: (pin: s
           void entrar(pin)
         }}
       >
-        <Logo tone="dark" className="gc-login__logo" />
+        <Logo className="gc-login__logo" />
         <h1>{titulo}</h1>
         <input value={pin} onChange={(e) => setPin(e.target.value)} inputMode="numeric" type="password" placeholder="PIN" aria-label="PIN" autoFocus />
         {erro && <p className="gc-erro">{erro}</p>}
-        <button className="gc-btn gc-btn--acento" type="submit">
-          Entrar
+        <button className="gc-btn gc-btn--escuro" type="submit" disabled={entrando || !pin}>
+          {entrando ? 'Entrando…' : 'Entrar'}
         </button>
       </form>
     </div>
@@ -63,17 +67,31 @@ export function Entrar({ titulo, onEntrou }: { titulo: string; onEntrou: (pin: s
 export function Garcom() {
   const [pin, setPin] = useState<string | null>(null)
   useEffect(() => {
-    document.title = 'Painel do garçom · Ganê'
+    document.title = 'Pedidos · Ganê'
   }, [])
-  if (!pin) return <Entrar titulo="Painel do garçom" onEntrou={setPin} />
-  return <Painel pin={pin} onSair={() => setPin(null)} />
+  if (!pin) return <Entrar titulo="Painel de pedidos" onEntrou={setPin} />
+  return <Quadro pin={pin} onSair={() => setPin(null)} />
 }
 
-/* ------------------------------------------------------------------ */
+/* ================================ Kanban ================================ */
 
-const minutos = (desde: number) => Math.floor((Date.now() - desde) / 60000)
+type Coluna = 'novo' | 'preparando' | 'pronto'
+const COLUNAS: { id: Coluna; nome: string; acao: string; proximo: StatusPedido }[] = [
+  { id: 'novo', nome: 'Novos', acao: 'Começar', proximo: 'preparando' },
+  { id: 'preparando', nome: 'Preparando', acao: 'Pronto', proximo: 'pronto' },
+  { id: 'pronto', nome: 'Prontos', acao: 'Entregue', proximo: 'entregue' },
+]
+const NOME_STATUS: Record<StatusPedido, string> = { novo: 'Novos', preparando: 'Preparando', pronto: 'Prontos', entregue: 'Entregue', cancelado: 'Cancelado' }
 
-function Painel({ pin, onSair }: { pin: string; onSair: () => void }) {
+const minutos = (desde: number) => Math.max(0, Math.floor((Date.now() - desde) / 60000))
+
+interface Desfazer {
+  pedido: Pedido
+  de: StatusPedido
+  para: StatusPedido
+}
+
+function Quadro({ pin, onSair }: { pin: string; onSair: () => void }) {
   const [eventos, setEventos] = useState<Evento[]>([])
   const [catalogo, setCatalogo] = useState<Produto[]>([])
   const [eventoId, setEventoId] = useState<string | null>(() => new URLSearchParams(location.search).get('e') ?? localStorage.getItem(CHAVE_EVENTO))
@@ -81,10 +99,15 @@ function Painel({ pin, onSair }: { pin: string; onSair: () => void }) {
   const [evento, setEvento] = useState<Evento | null>(null)
   const [whatsAuto, setWhatsAuto] = useState(false)
   const [erro, setErro] = useState('')
-  const [ocupado, setOcupado] = useState<string | null>(null)
-  const [aba, setAba] = useState<'fazer' | 'prontos' | 'cardapio'>('fazer')
   const [novos, setNovos] = useState<Set<string>>(new Set())
+  const [saindo, setSaindo] = useState<Set<string>>(new Set())
+  const [desfazer, setDesfazer] = useState<Desfazer | null>(null)
+  const [menu, setMenu] = useState<string | null>(null)
+  const [painel, setPainel] = useState<'cardapio' | 'opcoes' | null>(null)
+  const [coluna, setColuna] = useState<Coluna>('novo')
   const vistos = useRef<Set<string> | null>(null)
+  const timerDesfazer = useRef(0)
+  const trilho = useRef<HTMLDivElement>(null)
   const [, forcar] = useState(0)
 
   useEffect(() => {
@@ -93,7 +116,7 @@ function Painel({ pin, onSair }: { pin: string; onSair: () => void }) {
       .then((r) => {
         setEventos(r.eventos)
         setCatalogo(r.catalogo)
-        setEventoId((id) => (id && r.eventos.some((e) => e.id === id && e.ativo) ? id : (r.eventos.find((e) => e.ativo)?.id ?? r.eventos[0]?.id ?? null)))
+        setEventoId((id) => (id && r.eventos.some((e) => e.id === id && e.ativo) ? id : (r.eventos.find((e) => e.ativo)?.id ?? null)))
       })
       .catch(() => {})
   }, [pin])
@@ -110,12 +133,12 @@ function Painel({ pin, onSair }: { pin: string; onSair: () => void }) {
       if (chegaram.length) {
         tocarAviso(1)
         setNovos(new Set(chegaram.map((p) => p.id)))
-        window.setTimeout(() => setNovos(new Set()), 2500)
+        window.setTimeout(() => setNovos(new Set()), 4000)
       }
       vistos.current = new Set(r.pedidos.map((p) => p.id))
     } catch (e) {
       if (e instanceof ErroApi && e.status === 401) onSair()
-      else setErro('Sem conexão… tentando de novo.')
+      else setErro('Sem conexão. Tentando de novo…')
     }
   }, [pin, eventoId, onSair])
 
@@ -125,24 +148,48 @@ function Painel({ pin, onSair }: { pin: string; onSair: () => void }) {
     vistos.current = null
     void ler()
     const t = window.setInterval(ler, 3000)
-    const relogio = window.setInterval(() => forcar((n) => n + 1), 20000)
+    const relogio = window.setInterval(() => forcar((n) => n + 1), 15000)
     return () => {
       window.clearInterval(t)
       window.clearInterval(relogio)
     }
   }, [ler, eventoId])
 
-  const mudar = async (p: Pedido, status: StatusPedido) => {
-    if (status === 'cancelado' && !confirm(`Cancelar o pedido ${p.codigo} de ${p.nome}?`)) return
-    setOcupado(p.id)
+  const mover = async (p: Pedido, para: StatusPedido, comDesfazer = true) => {
+    setMenu(null)
+    setSaindo((s) => new Set(s).add(p.id))
+    // Otimista: o card já pula de coluna
+    window.setTimeout(() => {
+      setPedidos((lista) => (para === 'entregue' || para === 'cancelado' ? lista.filter((x) => x.id !== p.id) : lista.map((x) => (x.id === p.id ? { ...x, status: para } : x))))
+      setSaindo((s) => {
+        const n = new Set(s)
+        n.delete(p.id)
+        return n
+      })
+    }, 220)
     try {
-      await api.mudar(pin, p.id, { status })
-      await ler()
+      await api.mudar(pin, p.id, { status: para })
+      if (comDesfazer) {
+        window.clearTimeout(timerDesfazer.current)
+        setDesfazer({ pedido: p, de: p.status, para })
+        timerDesfazer.current = window.setTimeout(() => setDesfazer(null), 6000)
+      }
     } catch (e) {
       setErro(e instanceof ErroApi ? e.message : 'Erro ao atualizar.')
-    } finally {
-      setOcupado(null)
     }
+    void ler()
+  }
+
+  const voltarAtras = async () => {
+    if (!desfazer) return
+    const { pedido, de } = desfazer
+    setDesfazer(null)
+    try {
+      await api.mudar(pin, pedido.id, { status: de })
+    } catch (e) {
+      setErro(e instanceof ErroApi ? e.message : 'Não deu para desfazer.')
+    }
+    void ler()
   }
 
   const avisarWhats = async (p: Pedido) => {
@@ -162,179 +209,305 @@ function Painel({ pin, onSair }: { pin: string; onSair: () => void }) {
     }
   }
 
-  const fazer = pedidos.filter((p) => p.status === 'novo')
-  const prontos = pedidos.filter((p) => p.status === 'pronto')
-  const ativos = useMemo(() => eventos.filter((e) => e.ativo), [eventos])
+  const porColuna = useMemo(() => {
+    const m: Record<Coluna, Pedido[]> = { novo: [], preparando: [], pronto: [] }
+    for (const p of pedidos) if (p.status in m) m[p.status as Coluna].push(p)
+    m.pronto.sort((a, b) => (a.prontoEm ?? 0) - (b.prontoEm ?? 0))
+    return m
+  }, [pedidos])
 
-  if (!eventoId)
+  const ativos = eventos.filter((e) => e.ativo)
+
+  // Celular: as abas rolam o quadro até a coluna
+  const irColuna = (c: Coluna) => {
+    setColuna(c)
+    const el = trilho.current?.querySelector<HTMLElement>(`[data-coluna="${c}"]`)
+    el?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' })
+  }
+  useEffect(() => {
+    const raiz = trilho.current
+    if (!raiz) return
+    const obs = new IntersectionObserver(
+      (entradas) => {
+        for (const e of entradas) if (e.isIntersecting && e.intersectionRatio > 0.6) setColuna((e.target as HTMLElement).dataset.coluna as Coluna)
+      },
+      { root: raiz, threshold: [0.6] },
+    )
+    raiz.querySelectorAll('[data-coluna]').forEach((el) => obs.observe(el))
+    return () => obs.disconnect()
+  }, [eventoId])
+
+  if (!eventoId && eventos.length)
     return (
-      <div className="gc">
+      <div className="gc gc-centro">
         <p className="gc-vazio">
-          Nenhum evento ativo. <a href="/admin">Crie um no painel de administração.</a>
+          Nenhum evento ativo.
+          <br />
+          <a href="/admin">Criar um evento na administração</a>
         </p>
       </div>
     )
 
   return (
-    <div className="gc">
+    <div className="gc gc-kds" onClick={() => setMenu(null)}>
       <header className="gc-topo">
-        <Logo tone="dark" className="gc-logo" />
-        {ativos.length > 1 ? (
-          <select className="gc-evento" value={eventoId} onChange={(e) => setEventoId(e.target.value)} aria-label="Evento">
-            {ativos.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.nome}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <span className="gc-evento gc-evento--fixo">{evento?.nome}</span>
-        )}
-        <button type="button" className={`gc-pausa${evento?.pausado ? ' is-on' : ''}`} onClick={alternarPausa}>
-          <span className="gc-pausa__ponto" />
+        <Logo className="gc-logo" />
+        <div className="gc-topo__evento">
+          {ativos.length > 1 ? (
+            <select value={eventoId ?? ''} onChange={(e) => setEventoId(e.target.value)} aria-label="Evento">
+              {ativos.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.nome}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <strong>{evento?.nome ?? '…'}</strong>
+          )}
+        </div>
+        <button type="button" className={`gc-status${evento?.pausado ? ' is-pausado' : ''}`} onClick={alternarPausa} title="Pausar ou retomar os pedidos pelo QR">
+          <i />
           {evento?.pausado ? 'Pausado' : 'Recebendo'}
+        </button>
+        <button type="button" className="gc-icone" aria-label="Opções" onClick={() => setPainel('opcoes')}>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
         </button>
       </header>
 
-      <nav className="gc-abas">
-        <button type="button" className={aba === 'fazer' ? 'is-on' : ''} onClick={() => setAba('fazer')}>
-          Fazer <b>{fazer.length}</b>
-        </button>
-        <button type="button" className={aba === 'prontos' ? 'is-on' : ''} onClick={() => setAba('prontos')}>
-          Prontos <b>{prontos.length}</b>
-        </button>
-        <button type="button" className={aba === 'cardapio' ? 'is-on' : ''} onClick={() => setAba('cardapio')}>
-          Cardápio
-        </button>
+      {evento?.pausado && <div className="gc-aviso">Os convidados não conseguem pedir pelo QR agora. Toque em "Pausado" para voltar a receber.</div>}
+      {erro && <div className="gc-aviso gc-aviso--erro">{erro}</div>}
+
+      <nav className="gc-abas" aria-label="Colunas">
+        {COLUNAS.map((c) => (
+          <button key={c.id} type="button" className={`gc-aba gc-aba--${c.id}${coluna === c.id ? ' is-on' : ''}`} onClick={() => irColuna(c.id)}>
+            {c.nome}
+            <b>{porColuna[c.id].length}</b>
+          </button>
+        ))}
       </nav>
 
-      {evento?.pausado && <div className="gc-faixa">Pedidos pelo QR pausados. Toque em "Pausado" para voltar a receber.</div>}
-      {erro && <div className="gc-faixa gc-faixa--erro">{erro}</div>}
-
-      {aba === 'cardapio' ? (
-        evento && catalogo.length ? (
-          <EditorCardapio
-            catalogo={catalogo}
-            desligados={evento.desligados}
-            onSalvar={async (d) => {
-              const r = await api.fila_(pin, { e: evento.id, desligados: d })
-              setEvento(r.evento)
-            }}
-          />
-        ) : (
-          <p className="gc-vazio">Carregando…</p>
-        )
-      ) : (
-        <main className={`gc-colunas gc-colunas--${aba}`}>
-          <section className="gc-col gc-col--fazer">
-            <h2 className="gc-col__titulo">
-              Fazer agora <b>{fazer.length}</b>
+      <main className="gc-quadro" ref={trilho}>
+        {COLUNAS.map((c) => (
+          <section key={c.id} className={`gc-coluna gc-coluna--${c.id}`} data-coluna={c.id}>
+            <h2 className="gc-coluna__cab">
+              <i />
+              {c.nome}
+              <b>{porColuna[c.id].length}</b>
             </h2>
-            {fazer.length === 0 && <p className="gc-vazio">Nenhum pedido na fila.</p>}
-            {fazer.map((p, i) => (
-              <Cartao key={p.id} p={p} ocupado={ocupado === p.id} novo={novos.has(p.id)} primeiro={i === 0}>
-                <button className="gc-btn gc-btn--ok" type="button" onClick={() => mudar(p, 'pronto')}>
-                  Pronto
-                </button>
-                <button className="gc-mini" type="button" onClick={() => mudar(p, 'cancelado')}>
-                  Cancelar
-                </button>
-              </Cartao>
-            ))}
+            <div className="gc-coluna__lista">
+              {porColuna[c.id].length === 0 && <p className="gc-coluna__vazia">{c.id === 'novo' ? 'Aguardando pedidos' : c.id === 'preparando' ? 'Nada em preparo' : 'Nada para entregar'}</p>}
+              {porColuna[c.id].map((p) => (
+                <Cartao
+                  key={p.id}
+                  p={p}
+                  col={c}
+                  novo={novos.has(p.id)}
+                  saindo={saindo.has(p.id)}
+                  menuAberto={menu === p.id}
+                  whatsAuto={whatsAuto}
+                  onAvancar={() => mover(p, c.proximo)}
+                  onMenu={() => setMenu(menu === p.id ? null : p.id)}
+                  onVoltar={c.id !== 'novo' ? () => mover(p, c.id === 'pronto' ? 'preparando' : 'novo') : undefined}
+                  onCancelar={() => confirm(`Cancelar o pedido ${p.codigo} de ${p.nome}?`) && mover(p, 'cancelado')}
+                  onWhats={() => avisarWhats(p)}
+                />
+              ))}
+            </div>
           </section>
+        ))}
+      </main>
 
-          <section className="gc-col gc-col--prontos">
-            <h2 className="gc-col__titulo">
-              Esperando retirada <b>{prontos.length}</b>
-            </h2>
-            {prontos.length === 0 && <p className="gc-vazio">Nada esperando retirada.</p>}
-            {prontos.map((p) => (
-              <Cartao key={p.id} p={p} ocupado={ocupado === p.id} pronto>
-                <button className="gc-btn gc-btn--acento" type="button" onClick={() => mudar(p, 'entregue')}>
-                  Entregue
-                </button>
-                {p.avisadoWhats ? (
-                  <span className="gc-whats gc-whats--ok">{whatsAuto ? 'Avisado no WhatsApp' : 'WhatsApp enviado'}</span>
-                ) : p.telefone ? (
-                  <button className="gc-whats" type="button" onClick={() => avisarWhats(p)}>
-                    Avisar no WhatsApp
-                  </button>
-                ) : null}
-                <button className="gc-mini" type="button" onClick={() => mudar(p, 'novo')}>
-                  Voltar
-                </button>
-              </Cartao>
-            ))}
-          </section>
-        </main>
+      {desfazer && (
+        <div className="gc-desfazer" role="status">
+          <span>
+            <b>{desfazer.pedido.codigo}</b> foi para {NOME_STATUS[desfazer.para]}
+          </span>
+          <button type="button" onClick={voltarAtras}>
+            Desfazer
+          </button>
+        </div>
       )}
 
-      <footer className="gc-rodape">
-        <a href="/admin" className="gc-mini">
-          Administração
-        </a>
-        {evento && (
-          <button
-            type="button"
-            className="gc-mini"
-            onClick={async () => {
-              if (!confirm(`Encerrar a fila de "${evento.nome}"? Os pedidos em aberto saem da tela (ficam no relatório).`)) return
-              await api.fila_(pin, { e: evento.id, encerrar: true }).catch(() => {})
-              void ler()
-            }}
-          >
-            Encerrar fila do evento
-          </button>
-        )}
-      </footer>
+      {painel && (
+        <div className="gc-folha-fundo" onClick={() => setPainel(null)}>
+          <div className={`gc-folha${painel === 'cardapio' ? ' gc-folha--larga' : ''}`} onClick={(e) => e.stopPropagation()} role="dialog">
+            <div className="gc-folha__cab">
+              <h2>{painel === 'cardapio' ? 'O que está acabando?' : 'Opções'}</h2>
+              <button type="button" className="gc-icone" aria-label="Fechar" onClick={() => setPainel(null)}>
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+              </button>
+            </div>
+            {painel === 'opcoes' ? (
+              <div className="gc-opcoes">
+                <button type="button" onClick={() => setPainel('cardapio')}>
+                  <strong>Cardápio do evento</strong>
+                  <span>Ligar e desligar frutas e itens que acabaram</span>
+                </button>
+                <a href={eventoId ? `/qrcodes?e=${eventoId}` : '/qrcodes'} target="_blank" rel="noreferrer">
+                  <strong>QR Codes das mesas</strong>
+                  <span>Imprimir os QR deste evento</span>
+                </a>
+                <a href="/admin">
+                  <strong>Administração</strong>
+                  <span>Eventos, catálogo, relatórios e limpeza</span>
+                </a>
+                {evento && (
+                  <button
+                    type="button"
+                    className="is-perigo"
+                    onClick={async () => {
+                      if (!confirm(`Encerrar a fila de "${evento.nome}"? Os pedidos em aberto saem do quadro (continuam no relatório).`)) return
+                      await api.fila_(pin, { e: evento.id, encerrar: true }).catch(() => {})
+                      setPainel(null)
+                      void ler()
+                    }}
+                  >
+                    <strong>Encerrar fila do evento</strong>
+                    <span>Limpa o quadro ao fim da festa</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    localStorage.removeItem(CHAVE_PIN)
+                    onSair()
+                  }}
+                >
+                  <strong>Sair deste aparelho</strong>
+                  <span>Pede o PIN de novo</span>
+                </button>
+              </div>
+            ) : evento && catalogo.length ? (
+              <EditorCardapio
+                catalogo={catalogo}
+                desligados={evento.desligados}
+                onSalvar={async (d) => {
+                  const r = await api.fila_(pin, { e: evento.id, desligados: d })
+                  setEvento(r.evento)
+                }}
+              />
+            ) : (
+              <p className="gc-vazio">Carregando…</p>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
 
 function Cartao({
   p,
-  pronto,
-  ocupado,
+  col,
   novo,
-  primeiro,
-  children,
+  saindo,
+  menuAberto,
+  whatsAuto,
+  onAvancar,
+  onMenu,
+  onVoltar,
+  onCancelar,
+  onWhats,
 }: {
   p: Pedido
-  pronto?: boolean
-  ocupado: boolean
-  novo?: boolean
-  primeiro?: boolean
-  children: React.ReactNode
+  col: (typeof COLUNAS)[number]
+  novo: boolean
+  saindo: boolean
+  menuAberto: boolean
+  whatsAuto: boolean
+  onAvancar: () => void
+  onMenu: () => void
+  onVoltar?: () => void
+  onCancelar: () => void
+  onWhats: () => void
 }) {
-  const min = minutos(pronto && p.prontoEm ? p.prontoEm : p.criadoEm)
-  const atrasado = !pronto && min >= 8
+  const min = minutos(col.id === 'pronto' && p.prontoEm ? p.prontoEm : p.criadoEm)
+  const atrasado = col.id !== 'pronto' && min >= 8
+  const unidades = p.itens.reduce((s, l) => s + l.qtd, 0)
+
   return (
-    <article className={`gc-card${pronto ? ' is-pronto' : ''}${ocupado ? ' is-ocupado' : ''}${novo ? ' is-novo' : ''}${primeiro ? ' is-primeiro' : ''}`}>
-      <div className="gc-card__cab">
-        <span className="gc-codigo">{p.codigo}</span>
-        <div className="gc-card__quem">
-          <strong>{p.nome}</strong>
-          <small>
-            {p.mesa ? `Mesa ${p.mesa}` : 'Sem mesa'}
-            {p.telefone ? ` · ${formatarTelefone(p.telefone)}` : ''}
-          </small>
+    <article className={`gc-card gc-card--${col.id}${novo ? ' is-novo' : ''}${saindo ? ' is-saindo' : ''}`}>
+      <button type="button" className="gc-card__corpo" onClick={onAvancar} aria-label={`${p.codigo}: ${col.acao}`}>
+        <div className="gc-card__cab">
+          <span className="gc-codigo">{p.codigo}</span>
+          <span className={`gc-tempo${atrasado ? ' is-atrasado' : ''}`}>{min < 1 ? 'agora' : `${min} min`}</span>
         </div>
-        <span className={`gc-tempo${atrasado ? ' is-atrasado' : ''}`}>{min < 1 ? 'agora' : `${min} min`}</span>
-      </div>
-      <ul className="gc-itens">
-        {p.itens.map((l, i) => (
-          <li key={i}>
-            <img src={l.visual?.fruta?.img ?? l.img} alt="" />
-            <div>
-              <strong>
-                {l.qtd > 1 && <b className="gc-qtd">{l.qtd}×</b>} {l.nome}
-              </strong>
-              {l.detalhes.length > 0 && <span>{l.detalhes.join(' · ')}</span>}
-            </div>
-          </li>
-        ))}
-      </ul>
-      <div className="gc-card__acoes">{children}</div>
+        <p className="gc-card__quem">
+          <strong>{p.nome}</strong>
+          {p.mesa && <span>Mesa {p.mesa}</span>}
+          {unidades > 1 && <span>{unidades} itens</span>}
+        </p>
+        <ul className="gc-itens">
+          {p.itens.map((l, i) => (
+            <li key={i}>
+              <span className="gc-itens__img" style={{ ['--c' as string]: l.visual?.fruta?.cor ?? '#eee' }}>
+                <img src={l.visual?.fruta?.img ?? l.img} alt="" />
+              </span>
+              <span className="gc-itens__txt">
+                <strong>
+                  {l.qtd > 1 && <em>{l.qtd}× </em>}
+                  {l.detalhes.length ? l.detalhes.filter((d) => !d.startsWith('+')).join(' + ') || l.nome : l.nome}
+                </strong>
+                <small>{[l.detalhes.length ? l.nome : '', ...l.detalhes.filter((d) => d.startsWith('+'))].filter(Boolean).join(' · ')}</small>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <span className="gc-card__acao">
+          {col.acao}
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            {col.id === 'pronto' ? (
+              <path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+            ) : (
+              <path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+            )}
+          </svg>
+        </span>
+      </button>
+
+      {col.id === 'pronto' && p.telefone && (
+        <div className="gc-card__whats">
+          {p.avisadoWhats ? (
+            <span className="is-ok">{whatsAuto ? 'Avisado no WhatsApp' : 'WhatsApp enviado'}</span>
+          ) : (
+            <button type="button" onClick={onWhats}>
+              Avisar no WhatsApp
+            </button>
+          )}
+        </div>
+      )}
+
+      <button
+        type="button"
+        className="gc-card__mais"
+        aria-label="Mais ações"
+        onClick={(e) => {
+          e.stopPropagation()
+          onMenu()
+        }}
+      >
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <circle cx="5" cy="12" r="1.8" fill="currentColor" />
+          <circle cx="12" cy="12" r="1.8" fill="currentColor" />
+          <circle cx="19" cy="12" r="1.8" fill="currentColor" />
+        </svg>
+      </button>
+      {menuAberto && (
+        <div className="gc-card__menu" onClick={(e) => e.stopPropagation()}>
+          {onVoltar && (
+            <button type="button" onClick={onVoltar}>
+              Voltar uma coluna
+            </button>
+          )}
+          <button type="button" className="is-perigo" onClick={onCancelar}>
+            Cancelar pedido
+          </button>
+        </div>
+      )}
     </article>
   )
 }

@@ -4,6 +4,7 @@ import { api, ErroApi } from './api'
 import { prepararSom, tocarAviso } from './aviso'
 import {
   descreverEscolhas,
+  emAndamento,
   formatarTelefone,
   limites,
   limparTelefone,
@@ -12,16 +13,17 @@ import {
   type EstadoFila,
   type Grupo,
   type ItemEnviado,
+  type Opcao,
   type Produto,
   type StatusPedido,
   type StatusPublico,
   type Tema,
 } from './cardapio'
 import { Copinho } from './Copinho'
-import { Confete, Fundo } from './Fundo'
 
 const CHAVE_PEDIDO = 'gane:pedido'
 const CHAVE_PERFIL = 'gane:perfil'
+const FOTO: Record<Tema, string> = { refresh: '/images/drinks-800.webp', chocolate: '/images/fondue-800.webp' }
 
 type Tela = 'entrada' | 'buscar' | 'montar' | 'revisar' | 'acompanhar'
 interface Perfil {
@@ -36,6 +38,7 @@ const lerPerfil = (): Perfil => {
     return { nome: '', telefone: '' }
   }
 }
+const primeiroNome = (n: string) => n.trim().split(/\s+/)[0] ?? ''
 
 export function Convidado() {
   const params = useMemo(() => new URLSearchParams(location.search), [])
@@ -71,6 +74,7 @@ export function Convidado() {
   const tema: Tema = fila?.evento?.tema ?? 'refresh'
   useEffect(() => {
     document.documentElement.dataset.tema = tema
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#0c0a09')
   }, [tema])
 
   const acompanhar = (id: string) => {
@@ -94,11 +98,9 @@ export function Convidado() {
   if (tela === 'acompanhar' && pedidoId) {
     conteudo = <Acompanhar id={pedidoId} tema={tema} onNovo={novoPedido} />
   } else if (!fila) {
-    conteudo = <div className="pd-carregando">{erroFila || <span className="pd-gira" />}</div>
+    conteudo = <div className="lq-carregando">{erroFila || <span className="lq-gira" />}</div>
   } else if (!fila.evento) {
-    conteudo = (
-      <Aviso titulo="Pedidos fechados" texto="Este evento não está recebendo pedidos pelo QR Code agora. Fale com o garçom no carrinho." />
-    )
+    conteudo = <Aviso titulo="Pedidos fechados" texto="Este evento não está recebendo pedidos pelo QR Code agora. Fale com a equipe no carrinho." />
   } else if (tela === 'buscar') {
     conteudo = <Buscar eventoId={fila.evento.id} telefone={perfil.telefone} onAchou={acompanhar} onVoltar={() => setTela('entrada')} />
   } else if (tela === 'montar') {
@@ -134,6 +136,7 @@ export function Convidado() {
       <Entrada
         fila={fila}
         perfil={perfil}
+        mesa={mesa}
         tema={tema}
         onContinuar={(p) => {
           salvarPerfil(p)
@@ -146,36 +149,70 @@ export function Convidado() {
   }
 
   return (
-    <div className={`gx gx--${tema}`}>
-      <Fundo tema={tema} />
-      <div className="gx__palco" key={tela}>
+    <div className={`lq lq--${tema} lq--tela-${tela}`}>
+      <div className="lq-fundo" aria-hidden="true">
+        <img src={FOTO[tema]} alt="" />
+      </div>
+      <div className="lq__palco" key={tela}>
         {conteudo}
       </div>
     </div>
   )
 }
 
+/* ============================== Peças comuns ============================== */
+
+const Seta = () => (
+  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+    <path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+)
+const Check = () => (
+  <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+    <path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+)
+const Voltar = ({ onClick }: { onClick: () => void }) => (
+  <button type="button" className="lq-redondo lq-vidro" onClick={onClick} aria-label="Voltar">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  </button>
+)
+const IconeWhats = () => (
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+    <path
+      fill="currentColor"
+      d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3z"
+    />
+  </svg>
+)
+
 function Aviso({ titulo, texto }: { titulo: string; texto: string }) {
   return (
-    <main className="gx-tela gx-centro">
-      <Logo tone="dark" className="gx-logo" />
-      <h1 className="gx-titulo">{titulo}</h1>
-      <p className="gx-texto">{texto}</p>
+    <main className="lq-tela lq-centro">
+      <Logo tone="dark" className="lq-logo" />
+      <div className="lq-vidro lq-cartao">
+        <h1 className="lq-titulo">{titulo}</h1>
+        <p className="lq-texto">{texto}</p>
+      </div>
     </main>
   )
 }
 
-/* =============================== Entrada =============================== */
+/* ================================ Entrada ================================ */
 
 function Entrada({
   fila,
   perfil,
+  mesa,
   tema,
   onContinuar,
   onBuscar,
 }: {
   fila: EstadoFila
   perfil: Perfil
+  mesa: string
   tema: Tema
   onContinuar: (p: Perfil) => void
   onBuscar: () => void
@@ -185,106 +222,57 @@ function Entrada({
   const [tocado, setTocado] = useState(false)
   const telLimpo = limparTelefone(tel)
   const ok = nome.trim().length >= 2 && telefoneValido(telLimpo)
-
-  // Copinho de vitrine: troca de fruta sozinho
-  const vitrine = useMemo(() => {
-    const p = fila.produtos.find((x) => x.grupos.length)
-    if (!p) return []
-    const gf = p.grupos.find((g) => g.tipo === 'fruta')
-    const gl = p.grupos.find((g) => g.tipo === 'liquido')
-    return (gf?.opcoes ?? []).slice(0, 6).map((f, i) =>
-      visualDe(p, { [gf!.id]: [f.id], ...(gl ? { [gl.id]: [gl.opcoes[i % gl.opcoes.length].id] } : {}) }),
-    )
-  }, [fila.produtos])
-  const [iv, setIv] = useState(0)
-  useEffect(() => {
-    if (vitrine.length < 2) return
-    const t = window.setInterval(() => setIv((n) => (n + 1) % vitrine.length), 2600)
-    return () => window.clearInterval(t)
-  }, [vitrine.length])
-
-  const destaque = fila.produtos[0]
+  const chocolate = tema === 'chocolate'
 
   return (
-    <main className="gx-tela gx-entrada">
-      <header className="gx-topo">
-        <Logo tone="dark" className="gx-logo" />
-        <span className="gx-evento">{fila.evento?.nome}</span>
+    <main className="lq-entrada">
+      <div className="lq-hero" aria-hidden="true">
+        <img src={FOTO[tema]} alt="" />
+      </div>
+      <header className="lq-topo">
+        <Logo tone="dark" className="lq-logo" />
+        {mesa && <span className="lq-chip lq-vidro">Mesa {mesa}</span>}
       </header>
 
-      <div className="gx-hero">
-        {vitrine.length ? (
-          <Copinho visual={vitrine[iv]} tema={tema} tamanho={190} />
-        ) : destaque ? (
-          <img className="gx-hero__foto" src={destaque.img} alt="" />
-        ) : null}
-      </div>
+      <section className="lq-folha lq-vidro">
+        <p className="lq-sobre">{fila.evento?.nome}</p>
+        <h1 className="lq-titulo lq-titulo--grande">
+          {chocolate ? 'Seu pedido,' : 'Sua Aroska,'} <em>sem fila.</em>
+        </h1>
+        <p className="lq-texto">Monte pelo celular. Avisamos no seu WhatsApp quando estiver pronto.</p>
 
-      <h1 className="gx-titulo gx-titulo--grande">
-        {tema === 'chocolate' ? (
-          <>
-            Seu pedido,
-            <br />
-            <em>sem fila.</em>
-          </>
-        ) : (
-          <>
-            Sua Aroska,
-            <br />
-            <em>sem fila.</em>
-          </>
-        )}
-      </h1>
-
-      <form
-        className="gx-form"
-        onSubmit={(e) => {
-          e.preventDefault()
-          setTocado(true)
-          if (ok) onContinuar({ nome: nome.trim(), telefone: telLimpo })
-        }}
-      >
-        <label className="gx-campo">
-          <span>Seu nome</span>
-          <input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={30} autoComplete="given-name" placeholder="Como te chamamos?" />
-        </label>
-        <label className={`gx-campo${tocado && !telefoneValido(telLimpo) ? ' is-erro' : ''}`}>
-          <span>WhatsApp</span>
-          <input
-            value={tel}
-            onChange={(e) => setTel(formatarTelefone(e.target.value))}
-            inputMode="tel"
-            autoComplete="tel-national"
-            placeholder="(71) 99999-9999"
-          />
-        </label>
-        <p className="gx-nota">Você recebe o aviso no WhatsApp quando o pedido ficar pronto.</p>
-        <button className="gx-btn" type="submit" disabled={fila.pausado}>
-          {fila.pausado ? 'Muitos pedidos agora, aguarde' : 'Começar'}
-          {!fila.pausado && <Seta />}
+        <form
+          className="lq-form"
+          onSubmit={(e) => {
+            e.preventDefault()
+            setTocado(true)
+            if (ok) onContinuar({ nome: nome.trim(), telefone: telLimpo })
+          }}
+        >
+          <div className="lq-campos">
+            <label className={`lq-campo${tocado && nome.trim().length < 2 ? ' is-erro' : ''}`}>
+              <span>Nome</span>
+              <input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={30} autoComplete="given-name" placeholder="Seu primeiro nome" />
+            </label>
+            <label className={`lq-campo${tocado && !telefoneValido(telLimpo) ? ' is-erro' : ''}`}>
+              <span>WhatsApp</span>
+              <input value={tel} onChange={(e) => setTel(formatarTelefone(e.target.value))} inputMode="tel" autoComplete="tel-national" placeholder="(71) 99999-9999" />
+            </label>
+          </div>
+          <button className="lq-btn" type="submit" disabled={fila.pausado}>
+            {fila.pausado ? 'Muitos pedidos agora, aguarde' : 'Fazer meu pedido'}
+            {!fila.pausado && <Seta />}
+          </button>
+        </form>
+        <button type="button" className="lq-link" onClick={onBuscar}>
+          Já pedi, quero acompanhar
         </button>
-        <button type="button" className="gx-link" onClick={onBuscar}>
-          Já fiz meu pedido
-        </button>
-      </form>
+      </section>
     </main>
   )
 }
 
-const Seta = () => (
-  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-    <path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-)
-const Voltar = ({ onClick }: { onClick: () => void }) => (
-  <button type="button" className="gx-voltar" onClick={onClick} aria-label="Voltar">
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-      <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  </button>
-)
-
-/* =============================== Buscar ================================ */
+/* ================================= Buscar ================================ */
 
 function Buscar({ eventoId, telefone, onAchou, onVoltar }: { eventoId: string; telefone: string; onAchou: (id: string) => void; onVoltar: () => void }) {
   const [tel, setTel] = useState(formatarTelefone(telefone))
@@ -307,45 +295,64 @@ function Buscar({ eventoId, telefone, onAchou, onVoltar }: { eventoId: string; t
   }
 
   return (
-    <main className="gx-tela gx-buscar">
-      <header className="gx-barra">
+    <main className="lq-tela lq-buscar">
+      <header className="lq-barra">
         <Voltar onClick={onVoltar} />
       </header>
-      <h1 className="gx-titulo">Acompanhar pedido</h1>
-      <p className="gx-texto">Digite o WhatsApp que você usou no pedido.</p>
-      <form
-        className="gx-form"
-        onSubmit={(e) => {
-          e.preventDefault()
-          void buscar()
-        }}
-      >
-        <label className="gx-campo">
-          <span>WhatsApp</span>
-          <input value={tel} onChange={(e) => setTel(formatarTelefone(e.target.value))} inputMode="tel" placeholder="(71) 99999-9999" autoFocus />
-        </label>
-        {erro && <p className="gx-erro">{erro}</p>}
-        <button className="gx-btn" type="submit" disabled={buscando || !telefoneValido(limparTelefone(tel))}>
-          {buscando ? 'Procurando…' : 'Procurar'}
-        </button>
-      </form>
-      {res && res.length === 0 && <p className="gx-texto gx-vazio">Nenhum pedido em aberto com esse número.</p>}
-      {res && res.length > 1 && (
-        <div className="gx-achados">
-          {res.map((p) => (
-            <button key={p.id} type="button" className="gx-achado" onClick={() => onAchou(p.id)}>
-              <span className="gx-codigo gx-codigo--p">{p.codigo}</span>
-              <span>{p.status === 'pronto' ? 'Pronto para retirar' : 'Em preparo'}</span>
-              <Seta />
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="lq-vidro lq-cartao">
+        <p className="lq-sobre">Acompanhar</p>
+        <h1 className="lq-titulo">
+          Encontre seu <em>pedido</em>
+        </h1>
+        <p className="lq-texto">Digite o WhatsApp que você usou.</p>
+        <form
+          className="lq-form"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void buscar()
+          }}
+        >
+          <div className="lq-campos">
+            <label className="lq-campo">
+              <span>WhatsApp</span>
+              <input value={tel} onChange={(e) => setTel(formatarTelefone(e.target.value))} inputMode="tel" placeholder="(71) 99999-9999" autoFocus />
+            </label>
+          </div>
+          {erro && <p className="lq-erro">{erro}</p>}
+          <button className="lq-btn" type="submit" disabled={buscando || !telefoneValido(limparTelefone(tel))}>
+            {buscando ? 'Procurando…' : 'Procurar'}
+          </button>
+        </form>
+        {res && res.length === 0 && <p className="lq-texto lq-vazio">Nenhum pedido em aberto com esse número.</p>}
+        {res && res.length > 1 && (
+          <div className="lq-lista">
+            {res.map((p) => (
+              <button key={p.id} type="button" className="lq-linha" onClick={() => onAchou(p.id)}>
+                <strong className="lq-mono">{p.codigo}</strong>
+                <span>{p.status === 'pronto' ? 'Pronto para retirar' : 'Em preparo'}</span>
+                <Seta />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
     </main>
   )
 }
 
-/* =============================== Montar ================================ */
+/* ================================= Montar ================================ */
+
+const TITULOS: Record<string, [string, string]> = {
+  fruta: ['Escolha a', 'fruta'],
+  liquido: ['Agora, a', 'base'],
+  extra: ['Um toque', 'final?'],
+}
+const SUB_LIQUIDO: Record<string, string> = {
+  agua: 'Leve e natural',
+  sprite: 'Com gás, docinha',
+  'agua-gas': 'Com gás, sem açúcar',
+  tonica: 'Amarguinha, com gás',
+}
 
 function Montar({
   produtos,
@@ -365,6 +372,7 @@ function Montar({
   const [produto, setProduto] = useState<Produto | null>(escolherProduto ? null : produtos[0])
   const [escolhas, setEscolhas] = useState<Record<string, string[]>>({})
   const [passo, setPasso] = useState(0)
+  const [dir, setDir] = useState<1 | -1>(1)
 
   const grupos = produto?.grupos ?? []
   const passos: ('produto' | Grupo)[] = [...(escolherProduto ? (['produto'] as const) : []), ...grupos]
@@ -372,27 +380,28 @@ function Montar({
   const visual = produto && grupos.length ? visualDe(produto, escolhas) : undefined
   const completo = (g: Grupo) => (escolhas[g.id]?.length ?? 0) >= g.min
 
-  const avancar = (prox = passo + 1) => {
+  const irPara = (prox: number) => {
     if (prox >= passos.length) {
       if (produto) onPronto({ produtoId: produto.id, escolhas })
       return
     }
+    setDir(prox > passo ? 1 : -1)
     setPasso(prox)
   }
-  const voltar = () => (passo === 0 ? onVoltar() : setPasso(passo - 1))
+  const voltar = () => (passo === 0 ? onVoltar() : irPara(passo - 1))
 
   const tocar = (g: Grupo, id: string) => {
-    const atualIds = escolhas[g.id] ?? []
+    const ids = escolhas[g.id] ?? []
     let novo: string[]
-    if (atualIds.includes(id)) novo = atualIds.filter((x) => x !== id)
+    if (ids.includes(id)) novo = ids.filter((x) => x !== id)
     else if (g.max === 1) novo = [id]
-    else if (atualIds.length >= g.max) return
-    else novo = [...atualIds, id]
+    else if (ids.length >= g.max) return
+    else novo = [...ids, id]
     setEscolhas((e) => ({ ...e, [g.id]: novo }))
-    if (g.max === 1 && !atualIds.includes(id)) window.setTimeout(() => avancar(), g.tipo === 'fruta' ? 900 : 1000)
+    if (g.max === 1 && !ids.includes(id)) window.setTimeout(() => irPara(passo + 1), 850)
   }
 
-  // Deslizar com o dedo: direita volta, esquerda avança (se o passo estiver completo)
+  // Deslizar: direita volta, esquerda avança (se o passo estiver completo)
   const toque = useRef<{ x: number; y: number } | null>(null)
   const aoTocar = (e: React.TouchEvent) => (toque.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })
   const aoSoltar = (e: React.TouchEvent) => {
@@ -401,158 +410,194 @@ function Montar({
     const dy = e.changedTouches[0].clientY - toque.current.y
     toque.current = null
     if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx)) return
-    if ((e.target as HTMLElement).closest('.gx-carrossel')) return
     if (dx > 0) voltar()
-    else if (atual !== 'produto' && atual && completo(atual)) avancar()
+    else if (atual !== 'produto' && atual && completo(atual)) irPara(passo + 1)
   }
 
   return (
-    <main className="gx-tela gx-montar" onTouchStart={aoTocar} onTouchEnd={aoSoltar}>
-      <header className="gx-barra">
+    <main className="lq-tela lq-montar" onTouchStart={aoTocar} onTouchEnd={aoSoltar}>
+      <header className="lq-barra">
         <Voltar onClick={voltar} />
-        <div className="gx-progresso" aria-label={`Passo ${passo + 1} de ${passos.length}`}>
+        <div className="lq-progresso" aria-label={`Passo ${passo + 1} de ${passos.length}`}>
           {passos.map((_, i) => (
-            <span key={i} className={i < passo ? 'is-feito' : i === passo ? 'is-atual' : ''} />
+            <span key={i} className={i <= passo ? 'is-on' : ''} />
           ))}
         </div>
+        <span className="lq-passos">
+          {passo + 1}/{passos.length}
+        </span>
       </header>
 
-      <div className="gx-copo">
-        {visual ? <Copinho visual={visual} tema={tema} tamanho={170} /> : <div className="gx-copo__vazio" />}
-      </div>
+      <div className="lq-palco-copo">{visual ? <Copinho visual={visual} tema={tema} tamanho={140} /> : <div className="lq-copo-vazio" />}</div>
 
-      {pausado && <p className="gx-alerta">Muitos pedidos agora. Você pode montar, mas o envio pode demorar.</p>}
+      {pausado && <p className="lq-alerta lq-vidro">Muitos pedidos agora. O preparo pode demorar um pouco mais.</p>}
 
-      <div className="gx-trilho" style={{ transform: `translateX(-${passo * 100}%)` }}>
-        {passos.map((p, i) => (
-          <section key={i} className={`gx-passo${i === passo ? ' is-atual' : ''}`} aria-hidden={i !== passo}>
-            {p === 'produto' ? (
-              <>
-                <h2 className="gx-passo__titulo">O que vai ser?</h2>
-                <div className="gx-carrossel gx-carrossel--produtos">
-                  {produtos.map((pr) => (
-                    <button
-                      key={pr.id}
-                      type="button"
-                      className={`gx-produto${produto?.id === pr.id ? ' is-on' : ''}`}
-                      tabIndex={i === passo ? 0 : -1}
-                      onClick={() => {
-                        if (!pr.grupos.length) return onPronto({ produtoId: pr.id, escolhas: {} })
-                        setProduto(pr)
-                        setEscolhas({})
-                        window.setTimeout(() => setPasso(1), 250)
-                      }}
-                    >
-                      <img src={pr.img} alt="" />
-                      <strong>{pr.nome}</strong>
-                      <span>{pr.descricao}</span>
-                    </button>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <PassoGrupo g={p} produto={produto!} escolhas={escolhas[p.id] ?? []} ativo={i === passo} onTocar={(id) => tocar(p, id)} onSeguir={() => avancar()} ultimo={i === passos.length - 1} />
-            )}
-          </section>
-        ))}
-      </div>
+      <section className={`lq-passo lq-passo--${dir > 0 ? 'frente' : 'tras'}`} key={passo}>
+        {atual === 'produto' ? (
+          <>
+            <div className="lq-passo__cab">
+              <h2 className="lq-titulo">
+                O que vai <em>ser?</em>
+              </h2>
+            </div>
+            <div className="lq-produtos">
+              {produtos.map((pr, i) => (
+                <button
+                  key={pr.id}
+                  type="button"
+                  className={`lq-produto lq-vidro${produto?.id === pr.id ? ' is-on' : ''}`}
+                  style={{ animationDelay: `${i * 60}ms` }}
+                  onClick={() => {
+                    if (!pr.grupos.length) return onPronto({ produtoId: pr.id, escolhas: {} })
+                    setProduto(pr)
+                    setEscolhas({})
+                    window.setTimeout(() => irPara(1), 200)
+                  }}
+                >
+                  <img src={pr.img} alt="" />
+                  <span>
+                    <strong>{pr.nome}</strong>
+                    <small>{pr.descricao}</small>
+                  </span>
+                  <Seta />
+                </button>
+              ))}
+            </div>
+          </>
+        ) : atual ? (
+          <PassoGrupo
+            g={atual}
+            produto={produto!}
+            escolhas={escolhas}
+            tema={tema}
+            ultimo={passo === passos.length - 1}
+            onTocar={(id) => tocar(atual, id)}
+            onSeguir={() => irPara(passo + 1)}
+          />
+        ) : null}
+      </section>
     </main>
   )
-}
-
-const TITULOS: Record<string, string> = {
-  fruta: 'Escolha a fruta',
-  liquido: 'Agora a base',
-  extra: 'Quer turbinar?',
 }
 
 function PassoGrupo({
   g,
   produto,
-  escolhas,
-  ativo,
+  escolhas: todas,
+  tema,
   ultimo,
   onTocar,
   onSeguir,
 }: {
   g: Grupo
   produto: Produto
-  escolhas: string[]
-  ativo: boolean
+  escolhas: Record<string, string[]>
+  tema: Tema
   ultimo: boolean
   onTocar: (id: string) => void
   onSeguir: () => void
 }) {
-  const tab = ativo ? 0 : -1
+  const escolhas = todas[g.id] ?? []
+  const [antes, destaque] = TITULOS[g.tipo] ?? [g.titulo, '']
+  const ajuda = g.tipo === 'extra' ? (g.max > 1 ? `Opcional · até ${g.max}` : 'Opcional') : g.max > 1 ? `Escolha até ${g.max}` : 'Toque para escolher'
+
   return (
     <>
-      <h2 className="gx-passo__titulo">{TITULOS[g.tipo] ?? g.titulo}</h2>
-      <p className="gx-passo__ajuda">{g.tipo === 'fruta' ? 'Deslize para o lado e toque na sua' : g.ajuda}</p>
+      <div className="lq-passo__cab">
+        <h2 className="lq-titulo">
+          {antes} <em>{destaque}</em>
+        </h2>
+        <p className="lq-ajuda">{ajuda}</p>
+      </div>
 
       {g.tipo === 'fruta' && (
-        <div className="gx-carrossel">
-          {g.opcoes.map((o) => (
-            <button key={o.id} type="button" tabIndex={tab} className={`gx-fruta${escolhas.includes(o.id) ? ' is-on' : ''}`} style={{ ['--c' as string]: o.cor ?? '#ffb627' }} onClick={() => onTocar(o.id)}>
-              {o.img && <img src={o.img} alt="" draggable={false} />}
-              <span>{o.nome}</span>
+        <div className="lq-frutas">
+          {g.opcoes.map((o, i) => (
+            <button
+              key={o.id}
+              type="button"
+              className={`lq-fruta lq-vidro${escolhas.includes(o.id) ? ' is-on' : ''}`}
+              style={{ animationDelay: `${i * 35}ms`, ['--c' as string]: o.cor ?? '#ffb627' }}
+              onClick={() => onTocar(o.id)}
+              aria-pressed={escolhas.includes(o.id)}
+            >
+              <span className="lq-fruta__img">{o.img && <img src={o.img} alt="" draggable={false} />}</span>
+              <span className="lq-fruta__nome">{o.nome}</span>
+              <span className="lq-marca">
+                <Check />
+              </span>
             </button>
           ))}
         </div>
       )}
 
       {g.tipo === 'liquido' && (
-        <div className="gx-liquidos">
-          {g.opcoes.map((o) => (
-            <button key={o.id} type="button" tabIndex={tab} className={`gx-liquido${escolhas.includes(o.id) ? ' is-on' : ''}`} style={{ ['--c' as string]: o.cor ?? '#d7eef8' }} onClick={() => onTocar(o.id)}>
-              <span className={`gx-copinho-mini${o.gas ? ' tem-gas' : ''}`}>
-                <i />
-              </span>
-              <strong>{o.nome}</strong>
-            </button>
-          ))}
+        <div className="lq-bases">
+          {g.opcoes.map((o, i) => {
+            const prev = { ...visualDe(produto, { ...todas, [g.id]: [o.id] }), extras: [] }
+            return (
+              <button
+                key={o.id}
+                type="button"
+                className={`lq-base lq-vidro${escolhas.includes(o.id) ? ' is-on' : ''}`}
+                style={{ animationDelay: `${i * 60}ms` }}
+                onClick={() => onTocar(o.id)}
+                aria-pressed={escolhas.includes(o.id)}
+              >
+                <Copinho visual={prev} tema={tema} tamanho={64} />
+                <strong>{o.nome}</strong>
+                <small>{SUB_LIQUIDO[o.id] ?? (o.gas ? 'Com gás' : 'Sem gás')}</small>
+                <span className="lq-marca">
+                  <Check />
+                </span>
+              </button>
+            )
+          })}
         </div>
       )}
 
       {g.tipo === 'extra' && (
         <>
-          <div className="gx-extras">
+          <div className="lq-vidro lq-extras">
             {g.opcoes.map((o) => {
               const on = escolhas.includes(o.id)
               return (
-                <button
-                  key={o.id}
-                  type="button"
-                  tabIndex={tab}
-                  className={`gx-extra${on ? ' is-on' : ''}`}
-                  disabled={!on && escolhas.length >= g.max}
-                  style={{ ['--c' as string]: o.cor ?? '#fff' }}
-                  onClick={() => onTocar(o.id)}
-                >
-                  {o.img ? <img src={o.img} alt="" /> : <span className={`gx-icone gx-icone--${o.efeito ?? 'pedaco'}`} />}
+                <button key={o.id} type="button" className={`lq-extra${on ? ' is-on' : ''}`} disabled={!on && escolhas.length >= g.max} onClick={() => onTocar(o.id)} aria-pressed={on}>
+                  <IconeExtra o={o} />
                   <span>{o.nome}</span>
-                  <span className="gx-extra__check" aria-hidden="true" />
+                  <span className="lq-marca">
+                    <Check />
+                  </span>
                 </button>
               )
             })}
           </div>
-          <button className="gx-btn" type="button" tabIndex={tab} onClick={onSeguir}>
-            {escolhas.length ? (ultimo ? 'Pronto, adicionar' : 'Continuar') : 'Sem adicionais'}
+          <button className="lq-btn" type="button" onClick={onSeguir}>
+            {escolhas.length ? (ultimo ? 'Adicionar ao pedido' : 'Continuar') : 'Sem adicionais'}
             <Seta />
           </button>
         </>
       )}
 
       {g.tipo !== 'extra' && g.max > 1 && (
-        <button className="gx-btn" type="button" tabIndex={tab} disabled={escolhas.length < g.min} onClick={onSeguir}>
+        <button className="lq-btn" type="button" disabled={escolhas.length < g.min} onClick={onSeguir}>
           Continuar <Seta />
         </button>
       )}
-      <span className="gx-sr">{produto.nome}</span>
     </>
   )
 }
 
-/* =============================== Revisar =============================== */
+function IconeExtra({ o }: { o: Opcao }) {
+  if (o.img) return <img className="lq-extra__img" src={o.img} alt="" />
+  return (
+    <span className={`lq-glifo lq-glifo--${o.efeito ?? 'pedaco'}`} style={{ ['--c' as string]: o.cor ?? '#fff' }}>
+      <i />
+    </span>
+  )
+}
+
+/* ================================ Revisar ================================ */
 
 function Revisar({
   produtos,
@@ -595,27 +640,33 @@ function Revisar({
   }
 
   return (
-    <main className="gx-tela gx-revisar">
-      <header className="gx-barra">
+    <main className="lq-tela lq-revisar">
+      <header className="lq-barra">
         <Voltar onClick={onMais} />
-        <span className="gx-barra__titulo">Seu pedido</span>
+        <span className="lq-barra__titulo">Seu pedido</span>
       </header>
 
-      {sacola.length === 0 && <p className="gx-texto gx-vazio">Seu pedido está vazio.</p>}
+      <h1 className="lq-titulo lq-titulo--pagina">
+        Tudo <em>certo?</em>
+      </h1>
 
-      <ul className="gx-sacola">
+      {sacola.length === 0 && <p className="lq-texto lq-vazio">Seu pedido está vazio.</p>}
+
+      <ul className="lq-itens">
         {sacola.map((it, i) => {
           const p = produtos.find((x) => x.id === it.produtoId)
           if (!p) return null
           return (
-            <li key={i} className="gx-item" style={{ animationDelay: `${i * 80}ms` }}>
-              <div className="gx-item__copo">{p.grupos.length ? <Copinho visual={visualDe(p, it.escolhas)} tema={tema} tamanho={64} /> : <img src={p.img} alt="" />}</div>
-              <div className="gx-item__txt">
+            <li key={i} className="lq-item lq-vidro" style={{ animationDelay: `${i * 70}ms` }}>
+              <div className="lq-item__copo">{p.grupos.length ? <Copinho visual={visualDe(p, it.escolhas)} tema={tema} tamanho={54} /> : <img src={p.img} alt="" />}</div>
+              <div className="lq-item__txt">
                 <strong>{p.nome}</strong>
                 <span>{descreverEscolhas(p, it.escolhas).join(' · ')}</span>
               </div>
-              <button type="button" className="gx-item__x" aria-label={`Remover ${p.nome}`} onClick={() => onRemover(i)}>
-                ×
+              <button type="button" className="lq-item__x" aria-label={`Remover ${p.nome}`} onClick={() => onRemover(i)}>
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                </svg>
               </button>
             </li>
           )
@@ -623,47 +674,45 @@ function Revisar({
       </ul>
 
       {sacola.length < limites.maxItensPorPedido && (
-        <button type="button" className="gx-mais" onClick={onMais}>
-          + Mais uma
+        <button type="button" className="lq-mais" onClick={onMais}>
+          + Adicionar outra
         </button>
       )}
 
-      <div className="gx-rodape">
-        <button type="button" className="gx-quem" onClick={onEditarPerfil}>
-          <span>Para</span>
-          <strong>
-            {perfil.nome} · {formatarTelefone(perfil.telefone)}
-          </strong>
+      <div className="lq-doca lq-vidro">
+        <button type="button" className="lq-quem" onClick={onEditarPerfil}>
+          <span className="lq-quem__avatar">{primeiroNome(perfil.nome).slice(0, 1).toUpperCase()}</span>
+          <span className="lq-quem__txt">
+            <strong>{perfil.nome}</strong>
+            <small>{formatarTelefone(perfil.telefone)}</small>
+          </span>
           <em>Editar</em>
         </button>
-        {erro && <p className="gx-erro">{erro}</p>}
-        <button className="gx-btn" type="button" disabled={enviando || !sacola.length} onClick={enviar}>
-          {enviando ? 'Enviando…' : `Enviar pedido · ${sacola.length} ${sacola.length === 1 ? 'item' : 'itens'}`}
+        {erro && <p className="lq-erro">{erro}</p>}
+        <button className="lq-btn" type="button" disabled={enviando || !sacola.length} onClick={enviar}>
+          {enviando ? 'Enviando…' : 'Enviar pedido'}
+          {!enviando && <Seta />}
         </button>
       </div>
     </main>
   )
 }
 
-/* ============================== Acompanhar ============================= */
+/* =============================== Acompanhar ============================== */
 
-const ETAPAS: { id: StatusPedido; nome: string }[] = [
-  { id: 'novo', nome: 'Recebido' },
-  { id: 'novo', nome: 'Preparando' },
-  { id: 'pronto', nome: 'Pronto' },
-]
+const ETAPAS = ['Recebido', 'Preparando', 'Pronto']
 
 function Acompanhar({ id, tema, onNovo }: { id: string; tema: Tema; onNovo: () => void }) {
   const [p, setP] = useState<StatusPublico | null>(null)
   const [erro, setErro] = useState('')
-  const anterior = useRef<string | null>(null)
+  const anterior = useRef<StatusPedido | null>(null)
 
   const ler = useCallback(async () => {
     try {
       const s = await api.status(id)
       setErro('')
       setP(s)
-      if (anterior.current === 'novo' && s.status === 'pronto') tocarAviso(3)
+      if (anterior.current && emAndamento(anterior.current) && s.status === 'pronto') tocarAviso(3)
       anterior.current = s.status
     } catch (e) {
       if (e instanceof ErroApi && e.status === 404) onNovo()
@@ -696,81 +745,116 @@ function Acompanhar({ id, tema, onNovo }: { id: string; tema: Tema; onNovo: () =
     }
   }, [p?.status, p?.codigo])
 
-  if (!p) return <div className="gx-carregando">{erro || <span className="pd-gira" />}</div>
-
-  const primeiro = p.itens.find((l) => l.visual)
-  const pronto = p.status === 'pronto'
-  const etapa = p.status === 'novo' ? 1 : pronto ? 2 : 3
+  if (!p) return <div className="lq-carregando">{erro || <span className="lq-gira" />}</div>
 
   if (p.status === 'entregue' || p.status === 'cancelado') {
     return (
-      <main className="gx-tela gx-centro gx-fim">
-        <Logo tone="dark" className="gx-logo" />
-        <h1 className="gx-titulo">{p.status === 'entregue' ? `Bom proveito, ${p.nome.split(' ')[0]}!` : 'Pedido cancelado'}</h1>
-        <p className="gx-texto">{p.status === 'entregue' ? 'Que tal mais uma?' : 'Fale com o garçom no carrinho se precisar.'}</p>
-        <button className="gx-btn" type="button" onClick={onNovo}>
-          Fazer novo pedido <Seta />
-        </button>
+      <main className="lq-tela lq-centro">
+        <Logo tone="dark" className="lq-logo" />
+        <div className="lq-vidro lq-cartao">
+          <h1 className="lq-titulo">
+            {p.status === 'entregue' ? (
+              <>
+                Bom proveito, <em>{primeiroNome(p.nome)}!</em>
+              </>
+            ) : (
+              'Pedido cancelado'
+            )}
+          </h1>
+          <p className="lq-texto">{p.status === 'entregue' ? 'Que tal mais uma?' : 'Fale com a equipe no carrinho se precisar.'}</p>
+          <button className="lq-btn" type="button" onClick={onNovo}>
+            Fazer novo pedido <Seta />
+          </button>
+        </div>
       </main>
     )
   }
 
+  const primeiro = p.itens.find((l) => l.visual)
+  const pronto = p.status === 'pronto'
+  const etapa = pronto ? 3 : p.status === 'preparando' ? 1 : 0
+
   return (
-    <main className={`gx-tela gx-acomp${pronto ? ' is-pronto' : ''}`}>
-      {pronto && <Confete />}
-      <header className="gx-topo">
-        <Logo tone="dark" className="gx-logo" />
+    <main className={`lq-tela lq-acomp${pronto ? ' is-pronto' : ''}`}>
+      <header className="lq-barra lq-barra--centro">
+        <Logo tone="dark" className="lq-logo" />
       </header>
 
-      <div className="gx-acomp__copo">
+      <div className="lq-acomp__copo">
         {primeiro?.visual ? (
-          <Copinho visual={primeiro.visual} modo={pronto ? 'pronto' : 'batendo'} tema={tema} tamanho={190} />
+          <Copinho visual={primeiro.visual} modo={pronto ? 'pronto' : etapa === 1 ? 'batendo' : 'montando'} tema={tema} tamanho={150} />
         ) : (
-          <img className={`gx-acomp__foto${pronto ? '' : ' is-batendo'}`} src={p.itens[0]?.img} alt="" />
+          <img className={`lq-acomp__foto${pronto ? '' : ' is-batendo'}`} src={p.itens[0]?.img} alt="" />
         )}
       </div>
 
-      <p className="gx-rotulo">{pronto ? 'Pronto! Retire com o código' : 'Seu código'}</p>
-      <p className="gx-codigo" aria-label={`Código ${p.codigo.split('').join(' ')}`}>
-        {p.codigo.split('').map((l, i) => (
-          <span key={i} style={{ animationDelay: `${i * 0.12}s` }}>
-            {l}
+      <section className="lq-vidro lq-status">
+        <p className="lq-sobre">{pronto ? 'Pronto para retirar' : `Olá, ${primeiroNome(p.nome)}`}</p>
+        <h1 className="lq-titulo">
+          {pronto ? (
+            <>
+              Pode buscar, <em>está pronto.</em>
+            </>
+          ) : etapa === 1 ? (
+            <>
+              Preparando <em>com carinho</em>
+            </>
+          ) : (
+            <>
+              Pedido <em>recebido</em>
+            </>
+          )}
+        </h1>
+
+        <div className="lq-codigo" aria-label={`Código ${p.codigo.split('').join(' ')}`}>
+          <small>Seu código</small>
+          <strong>
+            {p.codigo.split('').map((l, i) => (
+              <span key={i} style={{ animationDelay: `${0.15 + i * 0.1}s` }}>
+                {l}
+              </span>
+            ))}
+          </strong>
+        </div>
+
+        <ol className="lq-etapas" style={{ ['--feito' as string]: Math.min(etapa, 2) / 2 }}>
+          {ETAPAS.map((nome, i) => (
+            <li key={nome} className={i < etapa ? 'is-feito' : i === etapa ? 'is-atual' : ''}>
+              <span className="lq-etapas__ponto">{i < etapa && <Check />}</span>
+              {nome}
+            </li>
+          ))}
+        </ol>
+
+        <p className="lq-texto lq-destaque">
+          {pronto ? 'Mostre o código no carrinho da Ganê.' : p.naFrente === 0 ? 'Você é o próximo.' : `${p.naFrente} ${p.naFrente === 1 ? 'pedido' : 'pedidos'} na sua frente.`}
+        </p>
+      </section>
+
+      {!pronto && p.avisoWhats && (
+        <div className="lq-vidro lq-whats">
+          <span className="lq-whats__icone">
+            <IconeWhats />
           </span>
-        ))}
-      </p>
-
-      <ol className="gx-etapas">
-        {ETAPAS.map((e, i) => (
-          <li key={i} className={i < etapa ? 'is-feito' : i === etapa ? 'is-atual' : ''}>
-            <span className="gx-etapas__ponto" />
-            {e.nome}
-          </li>
-        ))}
-      </ol>
-
-      {pronto ? (
-        <p className="gx-texto gx-destaque">Vá até o carrinho da Ganê e mostre o código {p.codigo}.</p>
-      ) : (
-        <>
-          <p className="gx-texto gx-destaque">
-            {p.naFrente === 0 ? 'Você é o próximo!' : `${p.naFrente} ${p.naFrente === 1 ? 'pedido' : 'pedidos'} na sua frente`}
+          <p>
+            <strong>Fique atento</strong>
+            Você vai receber o aviso no WhatsApp. Pode curtir a festa.
           </p>
-          {p.avisoWhats && <p className="gx-whats">Fique atento: você vai receber o aviso no WhatsApp.</p>}
-          <p className="gx-nota">Pode curtir a festa. Se deixar esta página aberta, ela também toca e vibra.</p>
-        </>
+        </div>
       )}
 
-      <ul className="gx-resumo">
+      <ul className="lq-vidro lq-resumo">
         {p.itens.map((l, i) => (
           <li key={i}>
-            <strong>
-              {l.qtd}× {l.nome}
-            </strong>
-            {l.detalhes.length > 0 && <span>{l.detalhes.join(' · ')}</span>}
+            <span className="lq-resumo__qtd">{l.qtd}×</span>
+            <span>
+              <strong>{l.nome}</strong>
+              {l.detalhes.length > 0 && <small>{l.detalhes.join(' · ')}</small>}
+            </span>
           </li>
         ))}
       </ul>
-      {erro && <p className="gx-erro">{erro}</p>}
+      {erro && <p className="lq-erro">{erro}</p>}
     </main>
   )
 }

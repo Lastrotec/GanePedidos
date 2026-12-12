@@ -41,7 +41,7 @@ function Painel({ pin }: { pin: string }) {
   return (
     <div className="gc gc-admin">
       <header className="gc-topo">
-        <Logo tone="dark" className="gc-logo" />
+        <Logo className="gc-logo" />
         <span className="gc-evento gc-evento--fixo">Administração</span>
         <a className="gc-mini" href="/garcom">
           Painel do garçom

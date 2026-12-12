@@ -26,4 +26,9 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 values ('gane', 'gane', true, 2097152, array['image/png', 'image/webp', 'image/jpeg'])
 on conflict (id) do nothing;
 
+-- Novo status "preparando" (quadro Kanban do garçom).
+alter table public.gane_pedidos drop constraint if exists gane_pedidos_status_check;
+alter table public.gane_pedidos add constraint gane_pedidos_status_check
+  check (status in ('novo', 'preparando', 'pronto', 'entregue', 'cancelado'));
+
 notify pgrst, 'reload schema';

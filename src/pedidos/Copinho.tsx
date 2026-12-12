@@ -1,77 +1,70 @@
-import { useMemo } from 'react'
-import type { Tema, Visual } from './cardapio'
+import type { CSSProperties } from 'react'
+import type { Efeito, Tema, Visual } from './cardapio'
 
 /**
- * Copinho animado.
- *  - montando: os ingredientes caem no copo conforme a pessoa escolhe
- *  - batendo:  em produção (coqueteleira chacoalhando ou chocolate escorrendo)
- *  - pronto:   canudinho + brilhos
+ * Copo de vidro animado que mostra a bebida sendo montada.
+ *  - montando: frutas caem, o líquido sobe, os adicionais escorrem
+ *  - batendo:  em produção (colher de bar mexendo, bolhas subindo)
+ *  - pronto:   canudo e brilho
  */
 export type ModoCopo = 'montando' | 'batendo' | 'pronto'
 
-const BRANCO = '#e9f4f8'
-
-function misturar(fruta?: string, liquido?: string) {
-  if (fruta && liquido) return `color-mix(in srgb, ${fruta} 72%, ${liquido})`
-  return fruta ?? liquido ?? BRANCO
-}
-
-/** Números "aleatórios" estáveis, para as partículas não pularem a cada render. */
-const rnd = (i: number, s = 1) => {
-  const x = Math.sin(i * 12.9898 * s) * 43758.5453
-  return x - Math.floor(x)
-}
-
 export function Copinho({
-  visual,
+  visual: v,
   modo = 'montando',
   tema = 'refresh',
-  tamanho = 220,
+  tamanho = 180,
 }: {
-  visual?: Visual
+  visual: Visual
   modo?: ModoCopo
   tema?: Tema
   tamanho?: number
 }) {
-  const v = visual ?? { extras: [] }
+  const fruta = v.fruta?.cor
+  const base = v.liquido?.cor
   const temLiquido = Boolean(v.liquido)
-  const chocolate = tema === 'chocolate' && modo !== 'montando'
-  const corLiquido = chocolate ? '#5a2d14' : misturar(v.fruta?.cor, v.liquido?.cor)
-  const nivel = temLiquido || chocolate ? 64 : v.fruta ? 14 : 0
-  const chave = `${v.fruta?.img}|${v.liquido?.cor}`
-
-  const bolhas = useMemo(() => Array.from({ length: 10 }, (_, i) => ({ x: 10 + rnd(i) * 80, d: 1.6 + rnd(i, 2) * 2, a: rnd(i, 3) * 3 })), [])
+  const cor = temLiquido
+    ? fruta
+      ? `color-mix(in oklab, ${fruta} 78%, ${base ?? '#fff'})`
+      : (base ?? '#dfeff6')
+    : fruta
+      ? `color-mix(in oklab, ${fruta} 55%, transparent)`
+      : 'transparent'
+  const nivel = temLiquido ? (v.extras.length ? 74 : 68) : fruta ? 18 : 0
+  const chave = v.fruta?.img ?? ''
+  const estilo = { '--t': `${tamanho}px`, '--cor': cor, '--nivel': `${nivel}%` } as CSSProperties
+  const gas = v.liquido?.gas || modo === 'batendo'
 
   return (
-    <div
-      className={`cp cp--${modo}${chocolate ? ' cp--choc' : ''}`}
-      style={{ width: tamanho, height: tamanho * 1.2, ['--liq' as string]: corLiquido, ['--nivel' as string]: `${nivel}%` }}
-      aria-hidden="true"
-    >
-      <div className="cp__brilho" />
-      <div className="cp__corpo">
-        {modo === 'batendo' && !chocolate && <div className="cp__tampa" />}
+    <div className={`cp cp--${modo} cp--${tema}`} style={estilo} aria-hidden="true">
+      <div className="cp__aura" />
+      <div className="cp__sombra" />
+      <div className="cp__copo">
         <div className="cp__dentro">
           <div className="cp__liquido">
-            <div className="cp__onda" />
-            {(v.liquido?.gas || modo === 'batendo') &&
-              bolhas.map((b, i) => (
-                <span key={i} className="cp__bolha" style={{ left: `${b.x}%`, animationDuration: `${b.d}s`, animationDelay: `${b.a}s` }} />
-              ))}
+            <div className="cp__superficie" />
+            {modo === 'batendo' && <div className="cp__giro" />}
+            {gas && (
+              <div className="cp__bolhas">
+                {Array.from({ length: 9 }, (_, i) => (
+                  <i key={i} style={{ '--i': i } as CSSProperties} />
+                ))}
+              </div>
+            )}
           </div>
 
           {temLiquido && (
             <div className="cp__gelos">
-              <span />
-              <span />
-              <span />
+              <i />
+              <i />
+              <i />
             </div>
           )}
 
           {v.fruta?.img && (
             <div className="cp__frutas" key={chave}>
               {[0, 1, 2].map((i) => (
-                <img key={i} src={v.fruta!.img} alt="" className={`cp__fruta cp__fruta--${i}`} />
+                <img key={i} src={v.fruta!.img} alt="" className={`cp__fruta cp__fruta--${i}`} draggable={false} />
               ))}
             </div>
           )}
@@ -80,58 +73,58 @@ export function Copinho({
             <Extra key={`${x.efeito}-${i}`} efeito={x.efeito} cor={x.cor} i={i} />
           ))}
 
-          {chocolate && modo === 'batendo' && <div className="cp__redemoinho" />}
+          {tema === 'chocolate' && temLiquido && <div className="cp__calda-borda" />}
         </div>
-        <svg className="cp__vidro" viewBox="0 0 100 120" preserveAspectRatio="none">
-          <path d="M10 18 L90 18 L78.5 112 Q78 116 74 116 L26 116 Q22 116 21.5 112 Z" />
-          <path className="cp__reflexo" d="M17 24 L23 106" />
-        </svg>
-        {v.fruta?.img && modo !== 'batendo' && <img src={v.fruta.img} alt="" className="cp__enfeite" key={`e-${chave}`} />}
+
+        <div className="cp__vidro" />
+        <div className="cp__reflexo" />
+        <div className="cp__fundo" />
+
+        {modo === 'batendo' && <div className="cp__colher" />}
         {modo === 'pronto' && <div className="cp__canudo" />}
+        {v.fruta?.img && modo !== 'batendo' && <img src={v.fruta.img} alt="" className="cp__enfeite" key={`e-${chave}`} draggable={false} />}
       </div>
 
-      {chocolate && modo === 'batendo' && <div className="cp__jato" />}
       {modo === 'pronto' && (
         <div className="cp__brilhos">
           {Array.from({ length: 6 }, (_, i) => (
-            <span key={i} style={{ left: `${8 + rnd(i, 4) * 84}%`, top: `${rnd(i, 5) * 60}%`, animationDelay: `${rnd(i, 6) * 1.4}s` }} />
+            <i key={i} style={{ '--i': i } as CSSProperties} />
           ))}
         </div>
       )}
-      <div className="cp__sombra" />
     </div>
   )
 }
 
-function Extra({ efeito, cor, i }: { efeito: string; cor?: string; i: number }) {
-  const estilo = { ['--cor' as string]: cor ?? '#fff' }
+function Extra({ efeito, cor, i }: { efeito: Efeito; cor?: string; i: number }) {
+  const estilo = { '--c': cor ?? '#fff', '--d': `${0.2 + i * 0.3}s` } as CSSProperties
   if (efeito === 'calda')
     return (
-      <div className="cp__calda" style={{ ...estilo, ['--x' as string]: `${42 + i * 14}%` }}>
-        <span className="cp__fio" />
-        <span className="cp__poca" />
+      <div className="cp__calda" style={estilo}>
+        <i className="cp__calda-fio" />
+        <i className="cp__calda-veio" />
+        <i className="cp__calda-veio cp__calda-veio--2" />
       </div>
     )
   if (efeito === 'po')
     return (
       <div className="cp__po" style={estilo}>
-        {Array.from({ length: 22 }, (_, k) => (
-          <span key={k} style={{ left: `${24 + rnd(k + i * 30) * 52}%`, animationDelay: `${rnd(k, 7) * 0.6}s` }} />
+        {Array.from({ length: 16 }, (_, k) => (
+          <i key={k} style={{ '--k': k } as CSSProperties} />
         ))}
       </div>
     )
   if (efeito === 'folha')
     return (
       <div className="cp__folhas" style={estilo}>
-        {[0, 1, 2].map((k) => (
-          <span key={k} className={`cp__folha cp__folha--${k}`} />
-        ))}
+        <i />
+        <i />
       </div>
     )
   return (
     <div className="cp__pedacos" style={estilo}>
-      {[0, 1, 2, 3].map((k) => (
-        <span key={k} className={`cp__pedaco cp__pedaco--${k}`} />
+      {Array.from({ length: 5 }, (_, k) => (
+        <i key={k} style={{ '--k': k } as CSSProperties} />
       ))}
     </div>
   )
