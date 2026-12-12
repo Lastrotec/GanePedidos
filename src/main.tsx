@@ -5,10 +5,18 @@ import './styles/global.css'
 import './styles/site.css'
 import App from './App'
 
-/** /pedido, /garcom, /admin e /qrcodes abrem o sistema de pedidos; o resto é o site. */
+/**
+ * Sistema de pedidos: fica no subdomínio pedidos.ganeeventos.com.br, escondido do site.
+ *   /           convidado faz o pedido (link do QR)
+ *   /garcom     painel Kanban
+ *   /admin      administração
+ *   /qrcodes    QR Codes para imprimir
+ * Em testes (localhost, preview da Vercel) os mesmos caminhos funcionam com /pedido.
+ */
 const PedidosApp = lazy(() => import('./pedidos/PedidosApp'))
 const rota = location.pathname.split('/')[1]?.toLowerCase() ?? ''
-const ehPedidos = ['pedido', 'garcom', 'admin', 'qrcodes'].includes(rota)
+const noSubdominio = location.hostname.startsWith('pedidos.')
+const ehPedidos = noSubdominio || ['pedido', 'garcom', 'admin', 'qrcodes'].includes(rota)
 
 if (ehPedidos) {
   document.querySelector('meta[name="robots"]')?.remove()

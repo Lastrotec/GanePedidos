@@ -17,6 +17,45 @@
           "value": "noindex"
         }
       ]
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "pedidos.ganeeventos.com.br"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/pedido",
+      "has": [
+        {
+          "type": "host",
+          "value": "(www\\.)?ganeeventos\\.com\\.br"
+        }
+      ],
+      "destination": "https://pedidos.ganeeventos.com.br/",
+      "permanent": false
+    },
+    {
+      "source": "/:rota(garcom|admin|qrcodes)",
+      "has": [
+        {
+          "type": "host",
+          "value": "(www\\.)?ganeeventos\\.com\\.br"
+        }
+      ],
+      "destination": "https://pedidos.ganeeventos.com.br/:rota",
+      "permanent": false
     }
   ]
 }
