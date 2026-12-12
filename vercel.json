@@ -40,7 +40,7 @@
       "has": [
         {
           "type": "host",
-          "value": "(www\\.)?ganeeventos\\.com\\.br"
+          "value": "^(www\\.)?ganeeventos\\.com\\.br$"
         }
       ],
       "destination": "https://pedidos.ganeeventos.com.br/",
@@ -51,7 +51,7 @@
       "has": [
         {
           "type": "host",
-          "value": "(www\\.)?ganeeventos\\.com\\.br"
+          "value": "^(www\\.)?ganeeventos\\.com\\.br$"
         }
       ],
       "destination": "https://pedidos.ganeeventos.com.br/:rota",

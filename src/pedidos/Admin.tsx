@@ -120,6 +120,7 @@ function Eventos({ pin, eventos, catalogo, setEventos, avisar, falha }: Comum & 
 
       {eventos.map((ev) => {
         const link = `https://pedidos.ganeeventos.com.br/?e=${ev.id}`
+        const linkGarcom = `https://pedidos.ganeeventos.com.br/garcom?e=${ev.id}`
         return (
           <section key={ev.id} className={`gc-bloco gc-ev${ev.ativo ? '' : ' is-off'} gc-ev--${ev.tema}`}>
             <div className="gc-ev__cab">
@@ -137,10 +138,13 @@ function Eventos({ pin, eventos, catalogo, setEventos, avisar, falha }: Comum & 
                 QR Codes
               </a>
               <a className="gc-mini" href={`/garcom?e=${ev.id}`}>
-                Abrir painel
+                Abrir painel do garçom
               </a>
-              <button type="button" className="gc-mini" onClick={() => navigator.clipboard?.writeText(link).then(() => avisar('Link copiado.'))}>
-                Copiar link
+              <button type="button" className="gc-mini" onClick={() => navigator.clipboard?.writeText(link).then(() => avisar('Link do convidado copiado.'))}>
+                Link do convidado
+              </button>
+              <button type="button" className="gc-mini" onClick={() => navigator.clipboard?.writeText(linkGarcom).then(() => avisar('Link do garçom copiado.'))}>
+                Link do garçom
               </button>
               <button type="button" className="gc-mini" onClick={() => setAberto(aberto === ev.id ? null : ev.id)}>
                 {aberto === ev.id ? 'Fechar' : 'Editar e cardápio'}
