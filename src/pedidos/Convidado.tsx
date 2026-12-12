@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Logo } from '../components/Logo'
+import { Copinho } from './Copinho'
 import { api, ErroApi } from './api'
 import { prepararSom, tocarAviso } from './aviso'
 import {
@@ -17,6 +18,7 @@ import {
   podeMontar,
   visualDoTema,
   fotoDoItem,
+  visualDe,
   telefoneValido,
   type EstadoFila,
   type Grupo,
@@ -45,6 +47,9 @@ const lerPerfil = (): Perfil => {
     return { nome: '', telefone: '' }
   }
 }
+// Visual do evento (refresh ou chocolate), para o copo de qualquer tela
+const TemaCtx = createContext<Tema>('refresh')
+
 const primeiroNome = (n: string) => n.trim().split(/\s+/)[0] ?? ''
 
 export function Convidado() {
@@ -111,7 +116,7 @@ export function Convidado() {
 
   let conteudo: React.ReactNode
   if (tela === 'acompanhar' && pedidoId) {
-    conteudo = <Acompanhar id={pedidoId} telefone={perfil.telefone} msgPronto={pagina.pronto} onNovo={novoPedido} />
+    conteudo = <Acompanhar id={pedidoId} telefone={perfil.telefone} fundo={pagina.fundo} msgPronto={pagina.pronto} onNovo={novoPedido} />
   } else if (!fila) {
     conteudo = <div className="lq-carregando">{erroFila || <span className="lq-gira" />}</div>
   } else if (!fila.evento) {
@@ -179,7 +184,7 @@ export function Convidado() {
         <img src={pagina.fundo} alt="" />
       </div>
       <div className="lq__palco" key={tela}>
-        {conteudo}
+        <TemaCtx.Provider value={tema}>{conteudo}</TemaCtx.Provider>
       </div>
     </div>
   )
@@ -444,8 +449,10 @@ function Montar({
     ...grupos,
   ]
   const atual = passos[passo]
-  // Foto do topo: a do sabor escolhido, se houver; senão a do evento
-  const foto = produto && (atual !== 'produto' && atual !== 'estilo') ? fotoDoItem(produto, escolhas) : fundo
+  const tema = useContext(TemaCtx)
+  // Montando: o copo em pé na frente da foto (a do sabor, se houver, ou a do evento) desfocada
+  const montandoCopo = Boolean(produto && produto.grupos.length && atual !== 'produto' && atual !== 'estilo')
+  const foto = produto && montandoCopo ? fotoDoItem(produto, escolhas) : fundo
   const fotoTopo = produto && foto !== produto.img ? foto : fundo
   const completo = (g: Grupo) => (escolhas[g.id]?.length ?? 0) >= g.min
 
@@ -492,8 +499,13 @@ function Montar({
 
   return (
     <main className="lq-tela lq-montar" onTouchStart={aoTocar} onTouchEnd={aoSoltar}>
-      <div className="lq-heroi" aria-hidden="true">
+      <div className={`lq-heroi${montandoCopo ? ' lq-heroi--palco' : ''}`} aria-hidden="true">
         <img key={fotoTopo} src={fotoTopo} alt="" />
+        {montandoCopo && produto && (
+          <div className="lq-heroi__copo">
+            <Copinho visual={visualDe(produto, escolhas)} tema={tema} tamanho={150} />
+          </div>
+        )}
       </div>
       <header className="lq-barra lq-barra--heroi">
         <Voltar onClick={voltar} />
@@ -759,15 +771,12 @@ function Composicao({ produto, escolhas }: { produto: Produto; escolhas: Record<
 
 /** Foto real do item: a da receita ou do sabor (cobre o quadro) ou o recorte da fruta principal. */
 function Miniatura({ produto, escolhas, pronto, className }: { produto: Produto; escolhas: Record<string, string[]>; pronto?: Pronto; className?: string }) {
+  const tema = useContext(TemaCtx)
   const foto = fotoDoItem(produto, escolhas, pronto)
-  const fruta = produto.grupos
-    .filter((g) => g.tipo === 'fruta')
-    .flatMap((g) => (escolhas[g.id] ?? []).map((id) => g.opcoes.find((o) => o.id === id)?.img))
-    .find(Boolean)
-  const usarFoto = foto !== produto.img || !fruta
+  const usarFoto = foto !== produto.img || !produto.grupos.length
   return (
-    <span className={`lq-mini${usarFoto ? ' lq-mini--foto' : ''}${className ? ` ${className}` : ''}`}>
-      <img src={usarFoto ? foto : fruta} alt="" />
+    <span className={`lq-mini${usarFoto ? ' lq-mini--foto' : ' lq-mini--copo'}${className ? ` ${className}` : ''}`}>
+      {usarFoto ? <img src={foto} alt="" /> : <Copinho visual={visualDe(produto, escolhas)} tema={tema} tamanho={58} modo="pronto" />}
     </span>
   )
 }
@@ -929,7 +938,8 @@ function Revisar({
 
 const ETAPAS = ['Recebido', 'Preparando', 'Pronto']
 
-function Acompanhar({ id, telefone, msgPronto, onNovo }: { id: string; telefone: string; msgPronto: string; onNovo: () => void }) {
+function Acompanhar({ id, telefone, fundo, msgPronto, onNovo }: { id: string; telefone: string; fundo: string; msgPronto: string; onNovo: () => void }) {
+  const tema = useContext(TemaCtx)
   const [p, setP] = useState<StatusPublico | null>(null)
   const [erro, setErro] = useState('')
   // Aviso do WhatsApp: aparece uma vez por pedido, logo que ele é feito
@@ -1027,9 +1037,18 @@ function Acompanhar({ id, telefone, msgPronto, onNovo }: { id: string; telefone:
         <Logo tone="dark" className="lq-logo" />
       </header>
 
-      <div className={`lq-acomp__foto${pronto ? ' is-pronto' : etapa === 1 ? ' is-preparando' : ''}`} aria-hidden="true">
-        <img src={p.itens[0]?.img} alt="" />
-      </div>
+      {p.itens[0]?.visual ? (
+        <div className={`lq-acomp__foto lq-heroi--palco${pronto ? ' is-pronto' : ''}`} aria-hidden="true">
+          <img src={fundo} alt="" />
+          <div className="lq-heroi__copo">
+            <Copinho visual={p.itens[0].visual} modo={pronto ? 'pronto' : etapa === 1 ? 'batendo' : 'montando'} tema={tema} tamanho={150} />
+          </div>
+        </div>
+      ) : (
+        <div className={`lq-acomp__foto${pronto ? ' is-pronto' : etapa === 1 ? ' is-preparando' : ''}`} aria-hidden="true">
+          <img src={p.itens[0]?.img} alt="" />
+        </div>
+      )}
 
       <section className="lq-vidro lq-status">
         <p className="lq-sobre">{pronto ? 'Pronto para retirar' : `Olá, ${primeiroNome(p.nome)}`}</p>

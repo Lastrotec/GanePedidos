@@ -1,5 +1,6 @@
 import './pedidos.css'
 import './cliente.css'
+import './copinho.css'
 import './garcom.css'
 import './qrcodes.css'
 import { Admin } from './Admin'
