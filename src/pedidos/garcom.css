@@ -1198,3 +1198,223 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* =====================================================================
+   Liquid glass (claro): foto do evento desfocada ao fundo,
+   colunas e cards de vidro fosco. Mantém o contraste para ler rápido.
+   ===================================================================== */
+.gc {
+  --vidro: rgba(255, 255, 255, 0.5);
+  --vidro-forte: rgba(255, 255, 255, 0.78);
+  --vidro-borda: rgba(255, 255, 255, 0.75);
+  --vidro-blur: blur(26px) saturate(185%);
+  --vidro-brilho: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(255, 255, 255, 0.25);
+  position: relative;
+  isolation: isolate;
+  background: #efe7dd;
+}
+.gc::before {
+  content: '';
+  position: fixed;
+  inset: -60px;
+  z-index: -2;
+  background: url('/images/drinks-800.webp') center / cover no-repeat;
+  filter: blur(60px) saturate(1.6) brightness(1.08);
+}
+.gc::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(80% 60% at 15% 10%, rgba(255, 255, 255, 0.55), transparent 70%),
+    radial-gradient(70% 60% at 90% 90%, rgba(255, 244, 230, 0.6), transparent 70%),
+    rgba(247, 241, 233, 0.52);
+}
+
+.gc-topo {
+  background: rgba(255, 255, 255, 0.45);
+  -webkit-backdrop-filter: var(--vidro-blur);
+  backdrop-filter: var(--vidro-blur);
+  border-bottom: 1px solid var(--vidro-borda);
+  box-shadow: var(--vidro-brilho);
+}
+.gc-icone,
+.gc-status,
+.gc-aba,
+.gc-mini,
+.gc input,
+.gc select {
+  background-color: var(--vidro);
+  -webkit-backdrop-filter: var(--vidro-blur);
+  backdrop-filter: var(--vidro-blur);
+  border-color: var(--vidro-borda);
+  box-shadow: var(--vidro-brilho);
+}
+.gc-status {
+  background-color: rgba(26, 154, 90, 0.12);
+}
+.gc-status.is-pausado {
+  background-color: rgba(214, 69, 69, 0.12);
+}
+.gc-abas {
+  background: linear-gradient(180deg, rgba(250, 244, 237, 0.82), rgba(250, 244, 237, 0.62));
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+  backdrop-filter: blur(22px) saturate(1.6);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.55);
+}
+.gc-aba.is-on {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 8px 20px -8px rgba(31, 21, 14, 0.35);
+}
+
+/* Colunas: painéis de vidro */
+@media (min-width: 820px) {
+  .gc-coluna {
+    background: rgba(255, 255, 255, 0.3);
+    -webkit-backdrop-filter: var(--vidro-blur);
+    backdrop-filter: var(--vidro-blur);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    box-shadow:
+      var(--vidro-brilho),
+      0 24px 50px -30px rgba(31, 21, 14, 0.35);
+    border-radius: 26px;
+  }
+  .gc-coluna__cab b {
+    background: var(--vidro-forte);
+    box-shadow: var(--vidro-brilho);
+  }
+}
+.gc-coluna__vazia {
+  border: 1.5px dashed rgba(31, 21, 14, 0.14);
+  background: rgba(255, 255, 255, 0.22);
+}
+
+/* Cards: vidro claro e espesso (texto sempre legível) */
+.gc-card {
+  background: var(--vidro-forte);
+  -webkit-backdrop-filter: var(--vidro-blur);
+  backdrop-filter: var(--vidro-blur);
+  border: 1px solid var(--vidro-borda);
+  box-shadow:
+    var(--vidro-brilho),
+    0 1px 2px rgba(31, 21, 14, 0.05),
+    0 14px 34px -16px rgba(31, 21, 14, 0.35);
+  border-radius: 22px;
+}
+.gc-card::before {
+  width: 4px;
+  top: 14px;
+  bottom: auto;
+  height: 34px;
+  border-radius: 0 4px 4px 0;
+}
+.gc-card__corpo:active {
+  background: rgba(255, 255, 255, 0.5);
+}
+.gc-itens li {
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+}
+.gc-tempo {
+  background: rgba(255, 255, 255, 0.7);
+  box-shadow: inset 0 0 0 1px rgba(31, 21, 14, 0.06);
+}
+/* Botão de ação com brilho de vidro sobre a cor da etapa */
+.gc-card__acao {
+  margin: 4px -8px 8px -12px;
+  border-radius: 16px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 55%),
+    var(--cor);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.08),
+    0 10px 22px -10px var(--cor);
+}
+.gc-card__corpo {
+  padding: 14px 16px 0 20px;
+}
+.gc-card__whats {
+  background: transparent;
+  padding-top: 0;
+}
+.gc-card__menu {
+  background: rgba(255, 255, 255, 0.85);
+  -webkit-backdrop-filter: var(--vidro-blur);
+  backdrop-filter: var(--vidro-blur);
+  border-color: var(--vidro-borda);
+}
+
+/* Desfazer e avisos: vidro escuro */
+.gc-desfazer,
+.gc-faixa--msg {
+  background: rgba(36, 20, 12, 0.78);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
+    0 18px 40px -12px rgba(31, 21, 14, 0.55);
+}
+.gc-aviso {
+  background: rgba(255, 241, 224, 0.75);
+  -webkit-backdrop-filter: var(--vidro-blur);
+  backdrop-filter: var(--vidro-blur);
+  border: 1px solid var(--vidro-borda);
+}
+.gc-aviso--erro {
+  background: rgba(253, 232, 232, 0.8);
+}
+
+/* Folha lateral, login e admin no mesmo vidro */
+.gc-folha-fundo {
+  background: rgba(31, 21, 14, 0.18);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+.gc-folha,
+.gc-folha__cab {
+  background: rgba(250, 246, 240, 0.82);
+  -webkit-backdrop-filter: var(--vidro-blur);
+  backdrop-filter: var(--vidro-blur);
+}
+.gc-folha {
+  border: 1px solid var(--vidro-borda);
+  box-shadow:
+    var(--vidro-brilho),
+    0 30px 60px -20px rgba(31, 21, 14, 0.4);
+}
+.gc-login__caixa,
+.gc-bloco,
+.gc-editor__prod,
+.gc-stats div,
+.gc-opcoes > * {
+  background: var(--vidro-forte);
+  -webkit-backdrop-filter: var(--vidro-blur);
+  backdrop-filter: var(--vidro-blur);
+  border: 1px solid var(--vidro-borda);
+  box-shadow:
+    var(--vidro-brilho),
+    0 14px 34px -18px rgba(31, 21, 14, 0.3);
+}
+.gc-grupo,
+.gc-opcao {
+  background: rgba(255, 255, 255, 0.5);
+}
+.gc-opcao.is-on {
+  background: rgba(255, 255, 255, 0.92);
+}
+.gc-editor__salvar {
+  background: linear-gradient(transparent, rgba(250, 246, 240, 0.9) 35%);
+}
+.gc-admin .gc-abas button {
+  background: var(--vidro);
+  -webkit-backdrop-filter: var(--vidro-blur);
+  backdrop-filter: var(--vidro-blur);
+  border-color: var(--vidro-borda);
+  box-shadow: var(--vidro-brilho);
+}
+.gc-admin .gc-abas button.is-on {
+  background: rgba(36, 20, 12, 0.88);
+}
