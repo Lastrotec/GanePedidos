@@ -1,0 +1,65 @@
+# Ganê — Landing page de pré-lançamento
+
+Site estático (Vite + React + TypeScript + GSAP) da Ganê, experiências gastronômicas para eventos em Salvador, BA. Não tem backend nem banco de dados.
+
+## Rodar localmente
+
+Requer Node.js 20 ou superior.
+
+```bash
+npm install
+npm run dev
+```
+
+Abra o endereço mostrado no terminal (normalmente http://localhost:5173).
+
+Para gerar a versão final e conferir antes de publicar:
+
+```bash
+npm run build
+npm run preview
+```
+
+O resultado fica na pasta `dist/`.
+
+> A abertura animada (logo Ganê. coberta por uma onda de chocolate) aparece uma vez por aba. Para vê-la de novo, abra uma nova aba ou limpe o `sessionStorage` do site. Com "reduzir movimento" ativado no sistema, ela é pulada automaticamente.
+
+## Alterar contatos, textos e imagens
+
+Tudo que é editável fica em **`src/config/site.ts`**.
+
+- **Instagram / WhatsApp:** preencha `contacts.instagram` (ex.: `'https://instagram.com/seuperfil'`) e/ou `contacts.whatsapp` (ex.: `'https://wa.me/5571999999999'`). Enquanto estiverem vazios (`''`), os botões e links **não aparecem** no site. Apenas links `https://` são aceitos.
+- **Fotos:** o hero e o card de carrinhos já usam as fotos da Ganê (`public/images/carrinho-*.webp`); as demais ainda são fotos ilustrativas do Unsplash (licença livre). Para usar as fotos da Ganê, coloque os arquivos em `public/images/` e troque o `src` de cada foto em `site.ts` por um caminho local, ex.: `'/images/hero.jpg'`. Atualize também o `alt` com uma descrição da foto. Prefira `.jpg`/`.webp` com cerca de 1400 px de largura (900 px nas fotos das experiências).
+- **Textos:** títulos e parágrafos de cada seção também estão nesse arquivo.
+
+Não invente preços, telefones, depoimentos ou perfis: só preencha dados reais.
+
+## Publicar na Vercel
+
+1. Envie o projeto para um repositório no GitHub (ou GitLab/Bitbucket).
+2. Em [vercel.com](https://vercel.com), clique em **Add New → Project** e importe o repositório.
+3. A Vercel detecta Vite automaticamente. Confira:
+   - **Framework Preset:** Vite
+   - **Build Command:** `npm run build`
+   - **Output Directory:** `dist`
+4. Clique em **Deploy**. Cada novo commit publica uma nova versão.
+
+Alternativa pela linha de comando: `npx vercel` (e `npx vercel --prod` para produção).
+
+### Depois de publicar
+
+Algumas redes sociais exigem URL absoluta para a imagem de compartilhamento. Em `index.html`, troque:
+
+```html
+<meta property="og:image" content="/og-image.png" />
+```
+
+pelo endereço final, por exemplo `https://gane.com.br/og-image.png`, e adicione também `<meta property="og:url" content="https://gane.com.br/" />`.
+
+## Estrutura
+
+- `src/config/site.ts`: conteúdo e contatos editáveis
+- `src/components/`: `LiquidIntro` (abertura), `Hero`, `Header`, `Logo` e `Sections` (Sobre, Experiências, Eventos, Salvador, Em breve, Rodapé)
+- `src/styles/`: `global.css` (cores e fontes da marca) e `site.css` (layout)
+- `src/motion/`: GSAP, preferências de movimento e animações de entrada
+- `public/`: favicon, ícone Apple, imagem de compartilhamento (`og-image.png`)
