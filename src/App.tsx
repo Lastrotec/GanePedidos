@@ -6,9 +6,12 @@ import { AboutSection, ComingSoon, EventsSection, ExperiencesSection, Footer, Sa
 import { ScrollTrigger } from './motion/gsap'
 import { MotionProvider, useMotion } from './motion/MotionProvider'
 import { ReducedMotionHandler } from './motion/ReducedMotionHandler'
+import { useAwayTitle } from './hooks/useAwayTitle'
+import { site } from './config/site'
 
 function Page() {
   const { introActive } = useMotion()
+  useAwayTitle(site.awayTitles, site.welcomeBackTitle)
 
   // Recalcula as posições de scroll quando as fontes carregam e após a intro
   useEffect(() => {

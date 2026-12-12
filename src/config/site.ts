@@ -42,13 +42,13 @@ export const site = {
   seo: {
     title: 'Ganê — Experiências gastronômicas para eventos em Salvador | Em breve',
     description:
-      'Cascatas de chocolate, carrinhos, caipiroskas sem álcool, coquetéis e experiências doces para eventos em Salvador, Bahia. A Ganê está chegando.',
+      'Carrinhos gastronômicos para eventos em Salvador: caipiroskas sem álcool, drinks tropicais, frutas, fondue, cascatas de chocolate e muito mais. A Ganê está chegando.',
   },
 
   hero: {
     eyebrow: 'Experiências gastronômicas · Salvador',
     titleLines: ['Momentos que', 'transbordam', 'sabor.'],
-    text: 'Cascatas de chocolate, carrinhos, caipiroskas sem álcool, coquetéis e experiências doces pensadas para transformar celebrações em lembranças.',
+    text: 'Caipiroskas sem álcool, drinks tropicais, frutas, fondue, cascatas de chocolate e muito mais: carrinhos gastronômicos pensados para transformar celebrações em lembranças.',
     cta: 'Conheça a Ganê',
     photo: {
       src: '/images/carrinho-1-1400.webp',
@@ -88,14 +88,14 @@ export const site = {
       {
         id: 'drinks',
         title: 'Caipiroskas sem álcool e coquetéis',
-        description: 'Drinks refrescantes e coloridos para brindar a noite toda.',
+        description: 'Drinks refrescantes, coloridos e com sabores tropicais para brindar a noite toda.',
         photo: { src: '/images/drinks-800.webp', alt: 'Caipiroskas sem álcool coloridas decoradas com morango, limão e hortelã' },
       },
       {
         id: 'outras',
         title: 'Outras delícias',
-        description: 'Fondue, frutas e novidades no cardápio que vão muito além do chocolate.',
-        photo: { src: '/images/chocolate-pote.webp', alt: 'Creme de chocolate com colher em um pote de cerâmica' },
+        description: 'Fondue, frutas tropicais e novidades no cardápio que vão muito além do chocolate.',
+        photo: { src: '/images/fondue-800.webp', alt: 'Fondue com morango e pêssego, cercado de potes de frutas' },
       },
     ] as Experience[],
   },
@@ -128,6 +128,19 @@ export const site = {
       alt: 'Rua de paralelepípedos do Pelourinho, em Salvador',
     } as Photo,
   },
+
+  /**
+   * Mensagens que alternam no título da aba quando o visitante sai do site.
+   * Ao voltar, aparece `welcomeBackTitle` por um instante e o título normal retorna.
+   */
+  awayTitles: [
+    'Volte! 🍓 Você não vai se arrepender',
+    '🍹 Tem caipiroska te esperando…',
+    '🍍 Sabores tropicais te chamando!',
+    '🍫 Muitas delícias por aqui…',
+    'Ei, a festa é aqui! 🎉',
+  ],
+  welcomeBackTitle: 'Que bom que voltou! 😍',
 
   comingSoon: {
     titleLines: ['Algo delicioso', 'está chegando.'],
