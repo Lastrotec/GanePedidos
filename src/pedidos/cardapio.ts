@@ -35,14 +35,31 @@ export interface Grupo {
   opcoes: Opcao[]
 }
 
+/** Combinação pronta de um produto (ex.: "Copinho tropical"): o convidado escolhe com um toque. */
+export interface Pronto {
+  id: string
+  nome: string
+  descricao?: string
+  img?: string
+  /** Ingredientes, nos mesmos grupos do produto: { fruta: ['morango'], chocolate: ['ao-leite'] } */
+  escolhas: Record<string, string[]>
+  desligadoPadrao?: boolean
+}
+
 export interface Produto {
   id: string
   nome: string
   descricao: string
   img: string
   grupos: Grupo[]
+  /** Opções prontas. */
+  prontos?: Pronto[]
+  /** O convidado pode montar do jeito dele (padrão: sim, se o produto tem grupos). */
+  personalizavel?: boolean
   desligadoPadrao?: boolean
 }
+
+export const podeMontar = (p: Produto) => p.grupos.length > 0 && p.personalizavel !== false
 
 export const limites = {
   /** Quantas unidades, no total, cada pedido pode ter. */
@@ -117,29 +134,93 @@ export const gruposAroska = (): Grupo[] => [
   },
 ]
 
+/** Chocolate e coberturas, iguais para o copinho da cascata e o fondue. */
+const gruposChocolate = (): Grupo[] => [
+  {
+    id: 'chocolate',
+    tipo: 'extra',
+    titulo: 'Chocolate',
+    ajuda: 'Escolha 1',
+    min: 1,
+    max: 1,
+    opcoes: [
+      { id: 'ao-leite', nome: 'Chocolate ao leite', efeito: 'calda', cor: '#6b3a1e' },
+      { id: 'meio-amargo', nome: 'Meio amargo', efeito: 'calda', cor: '#3f2212' },
+      { id: 'branco', nome: 'Chocolate branco', efeito: 'calda', cor: '#f3e6cf' },
+    ],
+  },
+  {
+    id: 'coberturas',
+    tipo: 'extra',
+    titulo: 'Coberturas',
+    ajuda: 'Até 2, opcional',
+    min: 0,
+    max: 2,
+    opcoes: [
+      { id: 'granulado', nome: 'Granulado', efeito: 'po', cor: '#4a2a17' },
+      { id: 'coco', nome: 'Coco ralado', efeito: 'po', cor: '#fbf7ee' },
+      { id: 'castanha', nome: 'Castanha', efeito: 'pedaco', cor: '#c8955a' },
+      { id: 'confete', nome: 'Confete', efeito: 'pedaco', cor: '#e85d75', desligadaPadrao: true },
+      { id: 'leite-po', nome: 'Leite em pó', efeito: 'po', cor: '#fffaf0', desligadaPadrao: true },
+    ],
+  },
+]
+
+/** Frutas que vão no chocolate. */
+const frutasChocolate = (titulo: string, ajuda: string, max: number): Grupo => ({
+  id: 'fruta',
+  tipo: 'fruta',
+  titulo,
+  ajuda,
+  min: 1,
+  max,
+  opcoes: [
+    fruta('morango', 'Morango', '#f05a6e'),
+    fruta('uva', 'Uva', '#8a45b5'),
+    fruta('kiwi', 'Kiwi', '#93c83f'),
+    fruta('abacaxi', 'Abacaxi', '#ffd23f'),
+    fruta('manga', 'Manga', '#ffad33'),
+    { id: 'banana', nome: 'Banana', cor: '#f3dc6b' },
+    { id: 'marshmallow', nome: 'Marshmallow', cor: '#fff4f6', desligadaPadrao: true },
+  ],
+})
+
 export const catalogoPadrao = (): Produto[] => [
   {
     id: 'aroska',
     nome: 'Aroska sem álcool',
-    descricao: 'Monte a sua: fruta, base e adicionais.',
+    descricao: 'Escolha uma pronta ou monte a sua.',
     img: '/images/drinks-800.webp',
     grupos: gruposAroska(),
+    prontos: [
+      { id: 'classica', nome: 'Clássica de morango', descricao: 'Morango, Sprite e leite condensado', escolhas: { fruta: ['morango'], base: ['sprite'], adicionais: ['leite-condensado'] } },
+      { id: 'refrescante', nome: 'Limão com hortelã', descricao: 'Limão, Sprite e hortelã', escolhas: { fruta: ['limao'], base: ['sprite'], adicionais: ['hortela'] } },
+      { id: 'tropical', nome: 'Maracujá cremoso', descricao: 'Maracujá, água e leite condensado', escolhas: { fruta: ['maracuja'], base: ['agua'], adicionais: ['leite-condensado'] } },
+    ],
   },
   {
     id: 'cascata',
-    nome: 'Copinho da cascata',
-    descricao: 'Frutas e doces banhados no chocolate.',
+    nome: 'Copinho de frutas',
+    descricao: 'Frutas banhadas no chocolate da cascata.',
     img: '/images/cascata.webp',
-    grupos: [],
-    desligadoPadrao: true,
+    grupos: [frutasChocolate('Frutas', 'Até 3', 3), ...gruposChocolate()],
+    prontos: [
+      { id: 'classico', nome: 'Clássico', descricao: 'Morango e uva no chocolate ao leite com granulado', escolhas: { fruta: ['morango', 'uva'], chocolate: ['ao-leite'], coberturas: ['granulado'] } },
+      { id: 'tropical', nome: 'Tropical', descricao: 'Abacaxi, manga e kiwi no chocolate branco com coco', escolhas: { fruta: ['abacaxi', 'manga', 'kiwi'], chocolate: ['branco'], coberturas: ['coco'] } },
+      { id: 'trufado', nome: 'Morango trufado', descricao: 'Morango no meio amargo com castanha', escolhas: { fruta: ['morango'], chocolate: ['meio-amargo'], coberturas: ['castanha'] } },
+    ],
   },
   {
     id: 'fondue',
-    nome: 'Fondue de frutas',
-    descricao: 'Frutas no palito com calda.',
+    nome: 'Fondue no palito',
+    descricao: 'Frutas no palito com chocolate.',
     img: '/images/fondue-800.webp',
-    grupos: [],
-    desligadoPadrao: true,
+    grupos: [frutasChocolate('Frutas no palito', 'Até 4', 4), ...gruposChocolate()],
+    prontos: [
+      { id: 'morango', nome: 'Palito de morango', descricao: 'Só morango, no chocolate ao leite', escolhas: { fruta: ['morango'], chocolate: ['ao-leite'], coberturas: [] } },
+      { id: 'misto', nome: 'Palito misto', descricao: 'Morango, uva, kiwi e abacaxi no chocolate ao leite', escolhas: { fruta: ['morango', 'uva', 'kiwi', 'abacaxi'], chocolate: ['ao-leite'], coberturas: [] } },
+      { id: 'branco', nome: 'Palito branco', descricao: 'Morango e uva no chocolate branco com coco', escolhas: { fruta: ['morango', 'uva'], chocolate: ['branco'], coberturas: ['coco'] } },
+    ],
   },
 ]
 
@@ -172,12 +253,26 @@ export function novoEvento(id: string, nome: string, catalogo: Produto[], data?:
 
 /** Chave de liga/desliga: 'aroska' (produto) ou 'aroska.fruta.morango' (opção). */
 export const chaveOpcao = (produto: string, grupo: string, opcao: string) => `${produto}.${grupo}.${opcao}`
+/** Chave de liga/desliga de uma opção pronta: 'cascata@tropical'. */
+export const chavePronto = (produto: string, pronto: string) => `${produto}@${pronto}`
+
+/** Todas as chaves que podem ser desligadas num evento. */
+export function chavesValidas(catalogo: Produto[]): Set<string> {
+  return new Set(
+    catalogo.flatMap((p) => [
+      p.id,
+      ...p.grupos.flatMap((g) => g.opcoes.map((o) => chaveOpcao(p.id, g.id, o.id))),
+      ...(p.prontos ?? []).map((x) => chavePronto(p.id, x.id)),
+    ]),
+  )
+}
 
 export function desligadosPadrao(catalogo: Produto[]): string[] {
   const out: string[] = []
   for (const p of catalogo) {
     if (p.desligadoPadrao) out.push(p.id)
     for (const g of p.grupos) for (const o of g.opcoes) if (o.desligadaPadrao) out.push(chaveOpcao(p.id, g.id, o.id))
+    for (const x of p.prontos ?? []) if (x.desligadoPadrao) out.push(chavePronto(p.id, x.id))
   }
   return out
 }
@@ -185,13 +280,19 @@ export function desligadosPadrao(catalogo: Produto[]): string[] {
 /** Catálogo filtrado pelo que está ligado no evento. */
 export function cardapioAtivo(catalogo: Produto[], desligados: string[]): Produto[] {
   const off = new Set(desligados)
-  return catalogo
-    .filter((p) => !off.has(p.id))
-    .map((p) => ({
-      ...p,
-      grupos: p.grupos.map((g) => ({ ...g, opcoes: g.opcoes.filter((o) => !off.has(chaveOpcao(p.id, g.id, o.id))) })),
-    }))
-    .filter((p) => p.grupos.every((g) => g.opcoes.length >= g.min))
+  const out: Produto[] = []
+  for (const p of catalogo) {
+    if (off.has(p.id)) continue
+    const grupos = p.grupos.map((g) => ({ ...g, opcoes: g.opcoes.filter((o) => !off.has(chaveOpcao(p.id, g.id, o.id))) }))
+    // Uma pronta some se foi desligada ou se algum ingrediente dela acabou
+    const prontos = (p.prontos ?? []).filter(
+      (x) => !off.has(chavePronto(p.id, x.id)) && grupos.every((g) => (x.escolhas[g.id] ?? []).every((id) => g.opcoes.some((o) => o.id === id))),
+    )
+    const montar = p.personalizavel !== false && grupos.length > 0 && grupos.every((g) => g.opcoes.length >= g.min)
+    if (grupos.length && !montar && !prontos.length) continue
+    out.push({ ...p, grupos, prontos, ...(grupos.length && !montar ? { personalizavel: false } : {}) })
+  }
+  return out
 }
 
 /** Transforma um nome em id de link: "Casamento Ana & João" → "casamento-ana-joao". */
@@ -213,12 +314,16 @@ export const emAndamento = (s: StatusPedido) => s === 'novo' || s === 'preparand
 /** Como o convidado envia cada item. */
 export interface ItemEnviado {
   produtoId: string
+  /** Quando o convidado escolheu uma opção pronta. */
+  prontoId?: string
   escolhas: Record<string, string[]>
 }
 
 /** O que a animação do copinho precisa para desenhar o item. */
 export interface Visual {
   fruta?: { img?: string; cor?: string }
+  /** Todas as frutas escolhidas (copinho de frutas e fondue mostram cada uma). */
+  frutas?: { img?: string; cor?: string }[]
   liquido?: { cor?: string; gas?: boolean }
   extras: { efeito: Efeito; cor?: string }[]
 }
@@ -227,6 +332,8 @@ export interface Visual {
 export interface LinhaPedido {
   produtoId: string
   nome: string
+  /** Nome da opção pronta, se foi uma (ex.: "Tropical"). */
+  pronto?: string
   qtd: number
   /** Ex.: ['Morango', 'Sprite', '+ Leite condensado'] */
   detalhes: string[]
@@ -309,7 +416,10 @@ export function visualDe(p: Produto, escolhas: Record<string, string[]>): Visual
   const v: Visual = { extras: [] }
   for (const g of p.grupos) {
     const ops = (escolhas[g.id] ?? []).map((id) => g.opcoes.find((o) => o.id === id)).filter((o): o is Opcao => Boolean(o))
-    if (g.tipo === 'fruta' && ops[0]) v.fruta = { img: ops[0].img, cor: ops[0].cor }
+    if (g.tipo === 'fruta' && ops[0]) {
+      v.fruta = { img: ops[0].img, cor: ops[0].cor }
+      if (ops.length > 1) v.frutas = ops.map((o) => ({ img: o.img, cor: o.cor }))
+    }
     if (g.tipo === 'liquido' && ops[0]) v.liquido = { cor: ops[0].cor, gas: ops[0].gas }
     if (g.tipo === 'extra') for (const o of ops) v.extras.push({ efeito: o.efeito ?? 'pedaco', cor: o.cor })
   }
@@ -326,17 +436,35 @@ export function validarItens(entrada: unknown, ativos: Produto[]): LinhaPedido[]
     const e = bruto as Partial<ItemEnviado>
     const p = ativos.find((x) => x.id === e.produtoId)
     if (!p) return 'Um dos itens não está disponível agora.'
-    const escolhas: Record<string, string[]> = {}
-    for (const g of p.grupos) {
-      const ids = Array.isArray(e.escolhas?.[g.id]) ? [...new Set(e.escolhas![g.id].map(String))] : []
-      if (ids.length < g.min || ids.length > g.max) return `Confira a escolha de ${g.titulo.toLowerCase()}.`
-      if (!ids.every((id) => g.opcoes.some((o) => o.id === id))) return `Uma opção de ${g.titulo.toLowerCase()} acabou. Escolha outra.`
-      escolhas[g.id] = ids
+    let escolhas: Record<string, string[]> = {}
+    let pronto: Pronto | undefined
+    if (e.prontoId !== undefined) {
+      // Opção pronta: os ingredientes vêm do catálogo, não do celular
+      pronto = (p.prontos ?? []).find((x) => x.id === e.prontoId)
+      if (!pronto) return `${p.nome}: essa opção acabou. Escolha outra.`
+      escolhas = structuredClone(pronto.escolhas)
+    } else {
+      if (p.grupos.length && p.personalizavel === false) return `${p.nome}: escolha uma das opções prontas.`
+      for (const g of p.grupos) {
+        const ids = Array.isArray(e.escolhas?.[g.id]) ? [...new Set(e.escolhas![g.id].map(String))] : []
+        if (ids.length < g.min || ids.length > g.max) return `Confira a escolha de ${g.titulo.toLowerCase()}.`
+        if (!ids.every((id) => g.opcoes.some((o) => o.id === id))) return `Uma opção de ${g.titulo.toLowerCase()} acabou. Escolha outra.`
+        escolhas[g.id] = ids
+      }
     }
     const detalhes = descreverEscolhas(p, escolhas)
-    const igual = linhas.find((l) => l.produtoId === p.id && l.detalhes.join('|') === detalhes.join('|'))
+    const igual = linhas.find((l) => l.produtoId === p.id && l.pronto === pronto?.nome && l.detalhes.join('|') === detalhes.join('|'))
     if (igual) igual.qtd++
-    else linhas.push({ produtoId: p.id, nome: p.nome, qtd: 1, detalhes, img: p.img, visual: p.grupos.length ? visualDe(p, escolhas) : undefined })
+    else
+      linhas.push({
+        produtoId: p.id,
+        nome: p.nome,
+        ...(pronto ? { pronto: pronto.nome } : {}),
+        qtd: 1,
+        detalhes,
+        img: pronto?.img ?? p.img,
+        visual: p.grupos.length ? visualDe(p, escolhas) : undefined,
+      })
   }
   return linhas
 }
@@ -390,7 +518,39 @@ export function validarCatalogo(entrada: unknown): Produto[] | string {
       }
       grupos.push({ id: bg.id!, tipo: bg.tipo as TipoGrupo, titulo: txt(bg.titulo, 30) || 'Opções', ajuda: txt(bg.ajuda, 30), min: Math.min(min, max), max, opcoes })
     }
-    out.push({ id: bp.id!, nome, descricao: txt(bp.descricao, 90), img: bp.img!, grupos, ...(bp.desligadoPadrao ? { desligadoPadrao: true } : {}) })
+    const prontos: Pronto[] = []
+    const prIds = new Set<string>()
+    for (const bx of (Array.isArray(bp.prontos) ? bp.prontos : []).slice(0, 20) as Partial<Pronto>[]) {
+      if (!idOk(bx.id) || prIds.has(bx.id!)) return `Opção pronta com identificador inválido em ${nome}.`
+      prIds.add(bx.id!)
+      const nomePr = txt(bx.nome, 30)
+      if (!nomePr) return `Toda opção pronta precisa de nome (${nome}).`
+      if (bx.img !== undefined && bx.img !== '' && !imgOk(bx.img)) return `Imagem inválida em ${nomePr}.`
+      // Só ingredientes que existem no produto
+      const escolhas: Record<string, string[]> = {}
+      for (const g of grupos) {
+        const brutos = bx.escolhas?.[g.id]
+        escolhas[g.id] = (Array.isArray(brutos) ? [...new Set(brutos.map(String))] : []).filter((id) => g.opcoes.some((o) => o.id === id)).slice(0, g.max)
+      }
+      prontos.push({
+        id: bx.id!,
+        nome: nomePr,
+        ...(txt(bx.descricao, 90) ? { descricao: txt(bx.descricao, 90) } : {}),
+        ...(bx.img ? { img: bx.img } : {}),
+        escolhas,
+        ...(bx.desligadoPadrao ? { desligadoPadrao: true } : {}),
+      })
+    }
+    out.push({
+      id: bp.id!,
+      nome,
+      descricao: txt(bp.descricao, 90),
+      img: bp.img!,
+      grupos,
+      ...(prontos.length ? { prontos } : {}),
+      ...(bp.personalizavel === false ? { personalizavel: false } : {}),
+      ...(bp.desligadoPadrao ? { desligadoPadrao: true } : {}),
+    })
   }
   return out
 }

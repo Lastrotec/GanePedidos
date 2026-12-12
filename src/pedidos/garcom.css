@@ -1522,3 +1522,59 @@
   border: 0;
   text-align: center;
 }
+
+/* Catálogo: opções prontas */
+.gc-prod__sub {
+  margin: 18px 0 8px;
+  font-size: 0.78rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tinta2);
+}
+.gc-prod__montar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.6);
+  font-weight: 650;
+}
+.gc-prod__montar input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--pronto);
+}
+.gc-prontos {
+  display: grid;
+  gap: 10px;
+}
+.gc-pronto {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.7);
+  box-shadow: inset 0 0 0 1px rgba(31, 21, 14, 0.06);
+}
+.gc-pronto__cab {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.gc-pronto__cab .gc-prod__campos {
+  flex: 1;
+}
+.gc-pronto__grupo {
+  display: grid;
+  gap: 6px;
+}
+.gc-pronto__grupo > span {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--tinta2);
+}
+.gc-prontos > .gc-mini {
+  justify-self: start;
+}

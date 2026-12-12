@@ -23,15 +23,21 @@ export function Copinho({
   const fruta = v.fruta?.cor
   const base = v.liquido?.cor
   const temLiquido = Boolean(v.liquido)
+  // Sem bebida (copinho de frutas, fondue): o fundo é a calda escolhida, ex.: chocolate
+  const calda = !temLiquido ? v.extras.find((x) => x.efeito === 'calda')?.cor : undefined
   const cor = temLiquido
     ? fruta
       ? `color-mix(in oklab, ${fruta} 78%, ${base ?? '#fff'})`
       : (base ?? '#dfeff6')
-    : fruta
-      ? `color-mix(in oklab, ${fruta} 55%, transparent)`
-      : 'transparent'
-  const nivel = temLiquido ? (v.extras.length ? 74 : 68) : fruta ? 18 : 0
-  const chave = v.fruta?.img ?? ''
+    : calda
+      ? calda
+      : fruta
+        ? `color-mix(in oklab, ${fruta} 55%, transparent)`
+        : 'transparent'
+  const nivel = temLiquido ? (v.extras.length ? 74 : 68) : calda ? 26 : fruta ? 18 : 0
+  // Até 3 fotos caindo no copo: cada fruta escolhida aparece
+  const fotos = (v.frutas?.length ? v.frutas : v.fruta ? [v.fruta] : []).map((f) => f.img).filter((x): x is string => Boolean(x))
+  const chave = fotos.join('|')
   const estilo = { '--t': `${tamanho}px`, '--cor': cor, '--nivel': `${nivel}%` } as CSSProperties
   const gas = v.liquido?.gas || modo === 'batendo'
 
@@ -61,10 +67,10 @@ export function Copinho({
             </div>
           )}
 
-          {v.fruta?.img && (
+          {fotos.length > 0 && (
             <div className="cp__frutas" key={chave}>
               {[0, 1, 2].map((i) => (
-                <img key={i} src={v.fruta!.img} alt="" className={`cp__fruta cp__fruta--${i}`} draggable={false} />
+                <img key={i} src={fotos[i % fotos.length]} alt="" className={`cp__fruta cp__fruta--${i}`} draggable={false} />
               ))}
             </div>
           )}
@@ -81,7 +87,7 @@ export function Copinho({
         <div className="cp__fundo" />
 
         {modo === 'batendo' && <div className="cp__colher" />}
-        {modo === 'pronto' && <div className="cp__canudo" />}
+        {modo === 'pronto' && temLiquido && <div className="cp__canudo" />}
         {v.fruta?.img && modo !== 'batendo' && <img src={v.fruta.img} alt="" className="cp__enfeite" key={`e-${chave}`} draggable={false} />}
       </div>
 

@@ -464,9 +464,9 @@ function Cartao({
               <span className="gc-itens__txt">
                 <strong>
                   {l.qtd > 1 && <em>{l.qtd}× </em>}
-                  {l.detalhes.length ? l.detalhes.filter((d) => !d.startsWith('+')).join(' + ') || l.nome : l.nome}
+                  {l.pronto ?? (l.detalhes.length ? l.detalhes.filter((d) => !d.startsWith('+')).join(' + ') || l.nome : l.nome)}
                 </strong>
-                <small>{[l.detalhes.length ? l.nome : '', ...l.detalhes.filter((d) => d.startsWith('+'))].filter(Boolean).join(' · ')}</small>
+                <small>{(l.pronto ? [l.nome, ...l.detalhes] : [l.detalhes.length ? l.nome : '', ...l.detalhes.filter((d) => d.startsWith('+'))]).filter(Boolean).join(' · ')}</small>
               </span>
             </li>
           ))}

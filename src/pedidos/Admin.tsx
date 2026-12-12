@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Logo } from '../components/Logo'
 import { api, ErroApi } from './api'
-import { gruposAroska, slug, TEMAS, type Efeito, type Evento, type Grupo, type Opcao, type Pedido, type Produto, type Tema, type TipoGrupo } from './cardapio'
+import { gruposAroska, slug, TEMAS, type Efeito, type Evento, type Grupo, type Opcao, type Pedido, type Produto, type Pronto, type Tema, type TipoGrupo } from './cardapio'
 import { EditorCardapio } from './EditorCardapio'
 import { Entrar } from './Garcom'
 
@@ -347,6 +347,25 @@ function Catalogo({ pin, catalogo, setCatalogo, avisar, falha }: Comum & { catal
           </div>
           {aberto === p.id && (
             <div className="gc-prod__corpo">
+              {p.grupos.length > 0 && (
+                <label className="gc-check gc-prod__montar">
+                  <input
+                    type="checkbox"
+                    checked={p.personalizavel !== false}
+                    onChange={(e) => mudarProduto(p.id, (x) => (x.personalizavel = e.target.checked ? undefined : false))}
+                  />
+                  Cliente pode montar do jeito dele
+                </label>
+              )}
+              {p.grupos.length > 0 && (
+                <ProntosEditor
+                  pin={pin}
+                  p={p}
+                  falha={falha}
+                  onChange={(fn) => mudarProduto(p.id, (x) => fn(x))}
+                />
+              )}
+              <h3 className="gc-prod__sub">Ingredientes</h3>
               {p.grupos.map((g, gi) => (
                 <GrupoEditor
                   key={g.id}
@@ -396,6 +415,76 @@ function Catalogo({ pin, catalogo, setCatalogo, avisar, falha }: Comum & { catal
         </button>
       </div>
     </main>
+  )
+}
+
+/** Opções prontas: nome, descrição e os ingredientes marcados com toques. */
+function ProntosEditor({ pin, p, onChange, falha }: { pin: string; p: Produto; onChange: (fn: (p: Produto) => void) => void; falha: (e: unknown) => void }) {
+  const prontos = p.prontos ?? []
+  const mudar = (i: number, fn: (x: Pronto) => void) => onChange((x) => fn(x.prontos![i]))
+  return (
+    <div className="gc-prontos">
+      <h3 className="gc-prod__sub">Opções prontas</h3>
+      {!prontos.length && <p className="gc-editor__ajuda">Nenhuma. O convidado só monta do jeito dele.</p>}
+      {prontos.map((x, i) => (
+        <div key={x.id} className="gc-pronto">
+          <div className="gc-pronto__cab">
+            <Imagem pin={pin} src={x.img} falha={falha} onChange={(url) => mudar(i, (y) => (y.img = url))} />
+            <div className="gc-prod__campos">
+              <input value={x.nome} onChange={(e) => mudar(i, (y) => (y.nome = e.target.value))} aria-label="Nome da opção pronta" />
+              <input value={x.descricao ?? ''} placeholder="Descrição (opcional)" onChange={(e) => mudar(i, (y) => (y.descricao = e.target.value))} aria-label="Descrição" />
+            </div>
+            <button type="button" className="gc-mini gc-mini--perigo" onClick={() => confirm(`Remover "${x.nome}"?`) && onChange((y) => y.prontos!.splice(i, 1))}>
+              Remover
+            </button>
+          </div>
+          {p.grupos.map((g) => {
+            const sel = x.escolhas[g.id] ?? []
+            return (
+              <div key={g.id} className="gc-pronto__grupo">
+                <span>{g.titulo}</span>
+                <div className="gc-editor__opcoes">
+                  {g.opcoes.map((o) => {
+                    const on = sel.includes(o.id)
+                    return (
+                      <button
+                        key={o.id}
+                        type="button"
+                        className={`gc-opcao${on ? ' is-on' : ''}`}
+                        aria-pressed={on}
+                        onClick={() =>
+                          mudar(i, (y) => {
+                            const atual = y.escolhas[g.id] ?? []
+                            if (atual.includes(o.id)) y.escolhas[g.id] = atual.filter((id) => id !== o.id)
+                            else y.escolhas[g.id] = g.max === 1 ? [o.id] : [...atual, o.id].slice(-g.max)
+                          })
+                        }
+                      >
+                        {o.img ? <img src={o.img} alt="" /> : <span className="gc-opcao__cor" style={{ background: o.cor ?? '#888' }} />}
+                        <span>{o.nome}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      ))}
+      <button
+        type="button"
+        className="gc-mini"
+        onClick={() => {
+          const nome = prompt('Nome da opção pronta (ex.: Copinho tropical)')
+          if (!nome?.trim()) return
+          onChange((y) => {
+            y.prontos = [...(y.prontos ?? []), { id: idUnico(nome, (y.prontos ?? []).map((z) => z.id)), nome: nome.trim(), escolhas: {} }]
+          })
+        }}
+      >
+        + Opção pronta
+      </button>
+    </div>
   )
 }
 
@@ -516,7 +605,7 @@ function Relatorios({ pin, eventos, falha }: { pin: string; eventos: Evento[]; f
     const espera = validos.filter((p) => p.prontoEm).map((p) => (p.prontoEm! - p.criadoEm) / 60000)
     const media = espera.length ? espera.reduce((a, b) => a + b, 0) / espera.length : 0
     const ranking = new Map<string, number>()
-    for (const p of validos) for (const l of p.itens) for (const d of [l.nome, ...l.detalhes]) ranking.set(d, (ranking.get(d) ?? 0) + l.qtd)
+    for (const p of validos) for (const l of p.itens) for (const d of [l.pronto ? `${l.nome} ${l.pronto}` : l.nome, ...l.detalhes]) ranking.set(d, (ranking.get(d) ?? 0) + l.qtd)
     const top = [...ranking.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10)
     const maxTop = top[0]?.[1] ?? 1
     return { total: validos.length, cancelados: pedidos.length - validos.length, itens, media, top, maxTop }
@@ -538,7 +627,7 @@ function Relatorios({ pin, eventos, falha }: { pin: string; eventos: Evento[]; f
           hora(p.prontoEm),
           p.prontoEm ? Math.round((p.prontoEm - p.criadoEm) / 6000) / 10 : '',
           l.qtd,
-          l.nome,
+          l.pronto ? `${l.nome} (${l.pronto})` : l.nome,
           l.detalhes.join(', '),
         ])
     baixarPlanilha(`gane-${ev.id}-${new Date().toISOString().slice(0, 10)}.csv`, linhas)

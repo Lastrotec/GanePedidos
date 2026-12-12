@@ -8,6 +8,7 @@ import {
   formatarTelefone,
   limites,
   limparTelefone,
+  podeMontar,
   telefoneValido,
   visualDe,
   type EstadoFila,
@@ -15,6 +16,7 @@ import {
   type ItemEnviado,
   type Opcao,
   type Produto,
+  type Pronto,
   type StatusPedido,
   type StatusPublico,
   type Tema,
@@ -367,17 +369,23 @@ function Montar({
   onVoltar: () => void
   onPronto: (item: ItemEnviado) => void
 }) {
-  const montavel = produtos.filter((p) => p.grupos.length)
-  const escolherProduto = !(produtos.length === 1 && montavel.length === 1)
+  const escolherProduto = produtos.length !== 1
   const [produto, setProduto] = useState<Produto | null>(escolherProduto ? null : produtos[0])
   const [escolhas, setEscolhas] = useState<Record<string, string[]>>({})
   const [passo, setPasso] = useState(0)
   const [dir, setDir] = useState<1 | -1>(1)
+  // Produto com opções prontas: primeiro escolhe uma pronta ou "montar do meu jeito"
+  const [montando, setMontando] = useState(false)
 
-  const grupos = produto?.grupos ?? []
-  const passos: ('produto' | Grupo)[] = [...(escolherProduto ? (['produto'] as const) : []), ...grupos]
+  const temProntos = Boolean(produto?.prontos?.length)
+  const grupos = produto && (montando || !temProntos) ? produto.grupos : []
+  const passos: ('produto' | 'estilo' | Grupo)[] = [
+    ...(escolherProduto ? (['produto'] as const) : []),
+    ...(temProntos ? (['estilo'] as const) : []),
+    ...grupos,
+  ]
   const atual = passos[passo]
-  const visual = produto && grupos.length ? visualDe(produto, escolhas) : undefined
+  const visual = produto && produto.grupos.length && (grupos.length || Object.keys(escolhas).length) ? visualDe(produto, escolhas) : undefined
   const completo = (g: Grupo) => (escolhas[g.id]?.length ?? 0) >= g.min
 
   const irPara = (prox: number) => {
@@ -388,7 +396,14 @@ function Montar({
     setDir(prox > passo ? 1 : -1)
     setPasso(prox)
   }
-  const voltar = () => (passo === 0 ? onVoltar() : irPara(passo - 1))
+  const voltar = () => {
+    if (passo === 0) return onVoltar()
+    if (passos[passo - 1] === 'estilo') {
+      setMontando(false)
+      setEscolhas({})
+    }
+    irPara(passo - 1)
+  }
 
   const tocar = (g: Grupo, id: string) => {
     const ids = escolhas[g.id] ?? []
@@ -411,7 +426,7 @@ function Montar({
     toque.current = null
     if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx)) return
     if (dx > 0) voltar()
-    else if (atual !== 'produto' && atual && completo(atual)) irPara(passo + 1)
+    else if (atual !== 'produto' && atual !== 'estilo' && atual && completo(atual)) irPara(passo + 1)
   }
 
   return (
@@ -448,10 +463,14 @@ function Montar({
                   className={`lq-produto lq-vidro${produto?.id === pr.id ? ' is-on' : ''}`}
                   style={{ animationDelay: `${i * 60}ms` }}
                   onClick={() => {
-                    if (!pr.grupos.length) return onPronto({ produtoId: pr.id, escolhas: {} })
+                    if (!pr.grupos.length && !pr.prontos?.length) return onPronto({ produtoId: pr.id, escolhas: {} })
                     setProduto(pr)
                     setEscolhas({})
-                    window.setTimeout(() => irPara(1), 200)
+                    setMontando(false)
+                    window.setTimeout(() => {
+                      setDir(1)
+                      setPasso(1)
+                    }, 200)
                   }}
                 >
                   <img src={pr.img} alt="" />
@@ -464,6 +483,18 @@ function Montar({
               ))}
             </div>
           </>
+        ) : atual === 'estilo' ? (
+          produto && <PassoEstilo
+            produto={produto}
+            tema={tema}
+            onPronto={(x) => onPronto({ produtoId: produto.id, prontoId: x.id, escolhas: x.escolhas })}
+            onMontar={() => {
+              setMontando(true)
+              setEscolhas({})
+              setDir(1)
+              setPasso(passo + 1)
+            }}
+          />
         ) : atual ? (
           <PassoGrupo
             g={atual}
@@ -477,6 +508,48 @@ function Montar({
         ) : null}
       </section>
     </main>
+  )
+}
+
+/** Opções prontas do produto, com um toque; e "Montar do meu jeito". */
+function PassoEstilo({ produto, tema, onPronto, onMontar }: { produto: Produto; tema: Tema; onPronto: (x: Pronto) => void; onMontar: () => void }) {
+  return (
+    <>
+      <div className="lq-passo__cab">
+        <h2 className="lq-titulo">
+          Escolha o <em>seu</em>
+        </h2>
+        <p className="lq-ajuda">{produto.nome}</p>
+      </div>
+      <div className="lq-prontos">
+        {(produto.prontos ?? []).map((x, i) => (
+          <button key={x.id} type="button" className="lq-pronto lq-vidro" style={{ animationDelay: `${i * 60}ms` }} onClick={() => onPronto(x)}>
+            <span className="lq-pronto__copo">
+              {x.img ? <img src={x.img} alt="" /> : produto.grupos.length ? <Copinho visual={visualDe(produto, x.escolhas)} tema={tema} tamanho={58} /> : <img src={produto.img} alt="" />}
+            </span>
+            <span className="lq-pronto__txt">
+              <strong>{x.nome}</strong>
+              <small>{x.descricao || descreverEscolhas(produto, x.escolhas).join(' · ')}</small>
+            </span>
+            <Seta />
+          </button>
+        ))}
+        {podeMontar(produto) && (
+          <button type="button" className="lq-pronto lq-pronto--montar lq-vidro" onClick={onMontar}>
+            <span className="lq-pronto__copo lq-pronto__mais" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="26" height="26">
+                <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+              </svg>
+            </span>
+            <span className="lq-pronto__txt">
+              <strong>Montar do meu jeito</strong>
+              <small>Escolha cada ingrediente</small>
+            </span>
+            <Seta />
+          </button>
+        )}
+      </div>
+    </>
   )
 }
 
@@ -499,7 +572,7 @@ function PassoGrupo({
 }) {
   const escolhas = todas[g.id] ?? []
   const [antes, destaque] = TITULOS[g.tipo] ?? [g.titulo, '']
-  const ajuda = g.tipo === 'extra' ? (g.max > 1 ? `Opcional · até ${g.max}` : 'Opcional') : g.max > 1 ? `Escolha até ${g.max}` : 'Toque para escolher'
+  const ajuda = g.min === 0 ? (g.max > 1 ? `Opcional · até ${g.max}` : 'Opcional') : g.max > 1 ? `Escolha até ${g.max}` : 'Toque para escolher'
 
   return (
     <>
@@ -661,12 +734,13 @@ function Revisar({
         {sacola.map((it, i) => {
           const p = produtos.find((x) => x.id === it.produtoId)
           if (!p) return null
+          const pr = it.prontoId ? p.prontos?.find((x) => x.id === it.prontoId) : undefined
           return (
             <li key={i} className="lq-item lq-vidro" style={{ animationDelay: `${i * 70}ms` }}>
               <div className="lq-item__copo">{p.grupos.length ? <Copinho visual={visualDe(p, it.escolhas)} tema={tema} tamanho={54} /> : <img src={p.img} alt="" />}</div>
               <div className="lq-item__txt">
-                <strong>{p.nome}</strong>
-                <span>{descreverEscolhas(p, it.escolhas).join(' · ')}</span>
+                <strong>{pr ? pr.nome : p.nome}</strong>
+                <span>{[pr ? p.nome : '', ...descreverEscolhas(p, it.escolhas)].filter(Boolean).join(' · ')}</span>
               </div>
               <button type="button" className="lq-item__x" aria-label={`Remover ${p.nome}`} onClick={() => onRemover(i)}>
                 <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
@@ -853,8 +927,8 @@ function Acompanhar({ id, tema, onNovo }: { id: string; tema: Tema; onNovo: () =
           <li key={i}>
             <span className="lq-resumo__qtd">{l.qtd}×</span>
             <span>
-              <strong>{l.nome}</strong>
-              {l.detalhes.length > 0 && <small>{l.detalhes.join(' · ')}</small>}
+              <strong>{l.pronto ?? l.nome}</strong>
+              {(l.pronto || l.detalhes.length > 0) && <small>{[l.pronto ? l.nome : '', ...l.detalhes].filter(Boolean).join(' · ')}</small>}
             </span>
           </li>
         ))}

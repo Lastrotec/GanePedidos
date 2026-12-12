@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { chaveOpcao, type Produto } from './cardapio'
+import { chaveOpcao, chavePronto, type Produto } from './cardapio'
 
 /** Liga/desliga produtos e opções para um evento. Usado no painel do garçom e no /admin. */
 export function EditorCardapio({
@@ -51,6 +51,22 @@ export function EditorCardapio({
               <strong>{p.nome}</strong>
               <span className={`gc-switch${prodOn ? ' is-on' : ''}`} />
             </button>
+            {prodOn && !!p.prontos?.length && (
+              <div className="gc-editor__grupo">
+                <h3>Opções prontas</h3>
+                <div className="gc-editor__opcoes">
+                  {p.prontos.map((x) => {
+                    const k = chavePronto(p.id, x.id)
+                    const on = !off.has(k)
+                    return (
+                      <button key={x.id} type="button" className={`gc-opcao${on ? ' is-on' : ''}`} aria-pressed={on} onClick={() => alternar(k)}>
+                        <span>{x.nome}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
             {prodOn &&
               p.grupos.map((g) => (
                 <div key={g.id} className="gc-editor__grupo">

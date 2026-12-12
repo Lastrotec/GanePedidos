@@ -3,7 +3,7 @@
  *   GET   público: cardápio ativo do evento, fila pausada?, quantos em preparo
  *   POST  garçom (PIN): { e, pausado?: boolean, encerrar?: true, desligados?: string[] }
  */
-import { cardapioAtivo, chaveOpcao, emAndamento, limites, type EstadoFila } from '../src/pedidos/cardapio.js'
+import { cardapioAtivo, chavesValidas, emAndamento, limites, type EstadoFila } from '../src/pedidos/cardapio.js'
 import { erro, garcomAutorizado, json, semBanco } from './_lib/http.js'
 import { acharEvento, store } from './_lib/store.js'
 
@@ -46,7 +46,7 @@ export async function POST(req: Request): Promise<Response> {
   if (corpo.encerrar) await store.encerrar(ev.id)
   if (typeof corpo.pausado === 'boolean') ev.pausado = corpo.pausado
   if (Array.isArray(corpo.desligados)) {
-    const validas = new Set(catalogo.flatMap((p) => [p.id, ...p.grupos.flatMap((g) => g.opcoes.map((o) => chaveOpcao(p.id, g.id, o.id)))]))
+    const validas = chavesValidas(catalogo)
     ev.desligados = [...new Set(corpo.desligados.map(String))].filter((k) => validas.has(k))
   }
   await store.setEventos(eventos)
