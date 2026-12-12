@@ -117,7 +117,17 @@ export function Convidado() {
   } else if (!fila.evento) {
     conteudo = <Aviso titulo="Pedidos fechados" texto="Este evento não está recebendo pedidos pelo QR Code agora. Fale com a equipe no carrinho." />
   } else if (tela === 'buscar') {
-    conteudo = <Buscar eventoId={fila.evento.id} telefone={perfil.telefone} onAchou={acompanhar} onVoltar={() => setTela('entrada')} />
+    conteudo = (
+      <Buscar
+        eventoId={fila.evento.id}
+        telefone={perfil.telefone}
+        onAchou={(id, telefone) => {
+          salvarPerfil({ ...perfil, telefone })
+          acompanhar(id)
+        }}
+        onVoltar={() => setTela('entrada')}
+      />
+    )
   } else if (tela === 'montar') {
     conteudo = (
       <Montar
@@ -142,6 +152,7 @@ export function Convidado() {
         onRemover={(i) => setSacola((s) => s.filter((_, j) => j !== i))}
         onMais={() => setTela('montar')}
         onEditarPerfil={() => setTela('entrada')}
+        onPerfil={salvarPerfil}
         onEnviado={acompanhar}
       />
     )
@@ -306,7 +317,7 @@ function Entrada({
 
 /* ================================= Buscar ================================ */
 
-function Buscar({ eventoId, telefone, onAchou, onVoltar }: { eventoId: string; telefone: string; onAchou: (id: string) => void; onVoltar: () => void }) {
+function Buscar({ eventoId, telefone, onAchou, onVoltar }: { eventoId: string; telefone: string; onAchou: (id: string, telefone: string) => void; onVoltar: () => void }) {
   const [tel, setTel] = useState(formatarTelefone(telefone))
   const [res, setRes] = useState<{ id: string; codigo: string; status: StatusPedido }[] | null>(null)
   const [erro, setErro] = useState('')
@@ -317,7 +328,7 @@ function Buscar({ eventoId, telefone, onAchou, onVoltar }: { eventoId: string; t
     setBuscando(true)
     try {
       const r = await api.meusPedidos(limparTelefone(tel), eventoId)
-      if (r.pedidos.length === 1) return onAchou(r.pedidos[0].id)
+      if (r.pedidos.length === 1) return onAchou(r.pedidos[0].id, limparTelefone(tel))
       setRes(r.pedidos)
     } catch (e) {
       setErro(e instanceof ErroApi ? e.message : 'Erro ao buscar.')
@@ -367,7 +378,7 @@ function Buscar({ eventoId, telefone, onAchou, onVoltar }: { eventoId: string; t
         {res && res.length > 1 && (
           <div className="lq-lista">
             {res.map((p) => (
-              <button key={p.id} type="button" className="lq-linha" onClick={() => onAchou(p.id)}>
+              <button key={p.id} type="button" className="lq-linha" onClick={() => onAchou(p.id, limparTelefone(tel))}>
                 <strong className="lq-mono">{p.codigo}</strong>
                 <span>{p.status === 'pronto' ? 'Pronto para retirar' : 'Em preparo'}</span>
                 <Seta />
@@ -486,9 +497,11 @@ function Montar({
       </div>
       <header className="lq-barra lq-barra--heroi">
         <Voltar onClick={voltar} />
-        <span className="lq-passos">
-          Passo {passo + 1} de {passos.length}
-        </span>
+        {typeof atual === 'object' && passos.length > 1 && (
+          <span className="lq-passos">
+            Passo {passo + 1} de {passos.length}
+          </span>
+        )}
       </header>
       <div className="lq-progresso" aria-hidden="true">
         {passos.map((_, i) => (
@@ -727,11 +740,14 @@ function Composicao({ produto, escolhas }: { produto: Produto; escolhas: Record<
   return (
     <div className="lq-comp" aria-live="polite">
       <span className="lq-comp__fotos">
-        {ops.slice(0, 5).map((o) => (
-          <span key={o.id} className="lq-comp__foto">
-            {o.img ? <img src={o.img} alt="" /> : <i style={{ background: o.cor ?? '#ccc' }} />}
-          </span>
-        ))}
+        {ops
+          .filter((o) => o.img)
+          .slice(0, 5)
+          .map((o) => (
+            <span key={o.id} className="lq-comp__foto">
+              <img src={o.img} alt="" />
+            </span>
+          ))}
       </span>
       <span className="lq-comp__txt">
         <strong>{(principais.length ? principais : extras).filter(Boolean).join(' · ')}</strong>
@@ -756,13 +772,9 @@ function Miniatura({ produto, escolhas, pronto, className }: { produto: Produto;
   )
 }
 
+/** Só foto de verdade: sem foto, a linha fica apenas com o nome. */
 function IconeExtra({ o }: { o: Opcao }) {
-  if (o.img) return <img className="lq-extra__img" src={o.img} alt="" />
-  return (
-    <span className={`lq-glifo lq-glifo--${o.efeito ?? 'pedaco'}`} style={{ ['--c' as string]: o.cor ?? '#fff' }}>
-      <i />
-    </span>
-  )
+  return o.img ? <img className="lq-extra__img" src={o.img} alt="" /> : null
 }
 
 /* ================================ Revisar ================================ */
@@ -776,6 +788,7 @@ function Revisar({
   onRemover,
   onMais,
   onEditarPerfil,
+  onPerfil,
   onEnviado,
 }: {
   produtos: Produto[]
@@ -786,21 +799,35 @@ function Revisar({
   onRemover: (i: number) => void
   onMais: () => void
   onEditarPerfil: () => void
+  onPerfil: (p: Perfil) => void
   onEnviado: (id: string) => void
 }) {
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState('')
+  // Quem chegou por "Já pedi" pode não ter nome salvo: pede aqui mesmo, sem sair da tela.
+  const [pedirDados] = useState(() => !nomeValido(perfil.nome) || !telefoneValido(perfil.telefone))
+  const [nome, setNome] = useState(perfil.nome)
+  const [tel, setTel] = useState(formatarTelefone(perfil.telefone))
   // Trava contra toque duplo: o segundo toque chega antes do botão desabilitar.
   const travado = useRef(false)
 
   const enviar = async () => {
     if (travado.current) return
+    let quem = perfil
+    if (pedirDados) {
+      quem = { nome: limparNome(nome), telefone: limparTelefone(tel) }
+      setNome(quem.nome)
+      setTel(ajustarTelefone(tel))
+      if (!nomeValido(quem.nome)) return setErro('Informe seu nome.')
+      if (!telefoneValido(quem.telefone)) return setErro(AVISO_TELEFONE)
+      onPerfil(quem)
+    }
     travado.current = true
     setErro('')
     setEnviando(true)
     prepararSom()
     try {
-      const r = await api.criar({ e: eventoId, nome: perfil.nome, telefone: perfil.telefone, mesa, itens: sacola })
+      const r = await api.criar({ e: eventoId, nome: quem.nome, telefone: quem.telefone, mesa, itens: sacola })
       onEnviado(r.id)
     } catch (e) {
       setErro(e instanceof ErroApi ? e.message : 'Algo deu errado. Tente de novo.')
@@ -852,14 +879,42 @@ function Revisar({
       )}
 
       <div className="lq-doca lq-vidro">
-        <button type="button" className="lq-quem" onClick={onEditarPerfil}>
-          <span className="lq-quem__avatar">{primeiroNome(perfil.nome).slice(0, 1).toUpperCase()}</span>
-          <span className="lq-quem__txt">
-            <strong>{perfil.nome}</strong>
-            <small>{formatarTelefone(perfil.telefone)}</small>
-          </span>
-          <em>Editar</em>
-        </button>
+        {pedirDados ? (
+          <div className="lq-campos">
+            <label className="lq-campo">
+              <span>Nome</span>
+              <input
+                value={nome}
+                onChange={(e) => setNome(e.target.value)}
+                onBlur={() => nome.trim() && setNome(limparNome(nome))}
+                maxLength={40}
+                autoComplete="given-name"
+                autoCapitalize="words"
+                placeholder="Seu primeiro nome"
+              />
+            </label>
+            <label className="lq-campo">
+              <span>WhatsApp</span>
+              <input
+                value={tel}
+                onChange={(e) => setTel(mascaraTelefone(e.target.value))}
+                onBlur={() => setTel(ajustarTelefone(tel))}
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder="(71) 99999-9999"
+              />
+            </label>
+          </div>
+        ) : (
+          <button type="button" className="lq-quem" onClick={onEditarPerfil}>
+            <span className="lq-quem__avatar">{primeiroNome(perfil.nome).slice(0, 1).toUpperCase()}</span>
+            <span className="lq-quem__txt">
+              <strong>{perfil.nome}</strong>
+              <small>{formatarTelefone(perfil.telefone)}</small>
+            </span>
+            <em>Editar</em>
+          </button>
+        )}
         {erro && <p className="lq-erro">{erro}</p>}
         <button className="lq-btn" type="button" disabled={enviando || !sacola.length} onClick={enviar}>
           {enviando ? 'Enviando…' : 'Enviar pedido'}
