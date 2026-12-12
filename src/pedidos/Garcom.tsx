@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Logo } from '../components/Logo'
 import { api, ErroApi } from './api'
 import { prepararSom, tocarAviso } from './aviso'
-import type { Pedido, StatusPedido } from './cardapio'
+import { cardapio, chaveOpcao, type Pedido, type StatusPedido } from './cardapio'
 
 const CHAVE_PIN = 'gane:pin'
 
@@ -73,6 +73,7 @@ function Painel({ pin, onSair }: { pin: string; onSair: () => void }) {
   const [ocupado, setOcupado] = useState<string | null>(null)
   const vistos = useRef<Set<string> | null>(null)
   const [, forcar] = useState(0)
+  const [aba, setAba] = useState<'fila' | 'cardapio'>('fila')
 
   const ler = useCallback(async () => {
     try {
@@ -140,19 +141,32 @@ function Painel({ pin, onSair }: { pin: string; onSair: () => void }) {
         </button>
       </header>
 
+      <nav className="pd-abas">
+        <button type="button" className={aba === 'fila' ? 'is-on' : ''} onClick={() => setAba('fila')}>
+          Fila {novos.length > 0 && <span>{novos.length}</span>}
+        </button>
+        <button type="button" className={aba === 'cardapio' ? 'is-on' : ''} onClick={() => setAba('cardapio')}>
+          Cardápio do evento
+        </button>
+      </nav>
+
       {pausado && <div className="pd-alerta">QR pausado: convidados não conseguem pedir agora.</div>}
       {erro && <div className="pd-alerta">{erro}</div>}
 
+      {aba === 'cardapio' ? (
+        <EditorCardapio pin={pin} />
+      ) : (
+      <>
       <main className="pd-colunas">
         <section>
           <h2 className="pd-col__titulo">
             Preparar <span>{novos.length}</span>
           </h2>
-          {novos.length === 0 && <p className="pd-vazio">Nenhum pedido na fila. 🎉</p>}
+          {novos.length === 0 && <p className="pd-vazio">Nenhum pedido na fila.</p>}
           {novos.map((p) => (
             <Cartao key={p.id} p={p} ocupado={ocupado === p.id}>
               <button className="pd-btn pd-btn--ok" type="button" onClick={() => mudar(p, 'pronto')}>
-                Pronto ✅
+                Pronto
               </button>
               <button className="pd-link" type="button" onClick={() => mudar(p, 'cancelado')}>
                 Cancelar
@@ -169,7 +183,7 @@ function Painel({ pin, onSair }: { pin: string; onSair: () => void }) {
           {prontos.map((p) => (
             <Cartao key={p.id} p={p} ocupado={ocupado === p.id} pronto>
               <button className="pd-btn" type="button" onClick={() => mudar(p, 'entregue')}>
-                Entregue 🤝
+                Entregue
               </button>
               <button className="pd-link" type="button" onClick={() => mudar(p, 'novo')}>
                 Voltar para preparo
@@ -184,6 +198,8 @@ function Painel({ pin, onSair }: { pin: string; onSair: () => void }) {
           Novo evento (zerar numeração)
         </button>
       </footer>
+      </>
+      )}
     </div>
   )
 }
@@ -202,14 +218,101 @@ function Cartao({ p, pronto, ocupado, children }: { p: Pedido; pronto?: boolean;
         </div>
       </div>
       <ul>
-        {p.itens.map((l) => (
-          <li key={`${l.itemId}|${l.sabor ?? ''}`}>
+        {p.itens.map((l, i) => (
+          <li key={i}>
             <b>{l.qtd}×</b> {l.nome}
-            {l.sabor ? ` · ${l.sabor}` : ''}
+            {l.detalhes.length > 0 && <span className="pd-cartao__det">{l.detalhes.join(' · ')}</span>}
           </li>
         ))}
       </ul>
       <div className="pd-cartao__acoes">{children}</div>
     </article>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+
+/** Liga/desliga produtos e opções para o evento de hoje. */
+function EditorCardapio({ pin }: { pin: string }) {
+  const [desligados, setDesligados] = useState<Set<string> | null>(null)
+  const [salvo, setSalvo] = useState(true)
+  const [msg, setMsg] = useState('')
+
+  useEffect(() => {
+    api
+      .fila()
+      .then((f) => setDesligados(new Set(f.desligados)))
+      .catch(() => setMsg('Não consegui carregar o cardápio.'))
+  }, [])
+
+  if (!desligados) return <p className="pd-vazio pd-editor">{msg || 'Carregando…'}</p>
+
+  const alternar = (k: string) => {
+    const n = new Set(desligados)
+    if (n.has(k)) n.delete(k)
+    else n.add(k)
+    setDesligados(n)
+    setSalvo(false)
+    setMsg('')
+  }
+
+  const salvar = async () => {
+    try {
+      const r = await api.salvarCardapio(pin, [...desligados])
+      setDesligados(new Set(r.desligados))
+      setSalvo(true)
+      setMsg('Cardápio salvo. Os convidados já veem a versão nova.')
+    } catch (e) {
+      setMsg(e instanceof ErroApi ? e.message : 'Erro ao salvar.')
+    }
+  }
+
+  return (
+    <main className="pd-editor">
+      <p className="pd-editor__ajuda">Toque para ligar ou desligar o que vai ser servido hoje. Depois, salve.</p>
+      {cardapio.produtos.map((p) => {
+        const prodOn = !desligados.has(p.id)
+        return (
+          <section key={p.id} className={`pd-editor__prod${prodOn ? '' : ' is-off'}`}>
+            <label className="pd-switch">
+              <input type="checkbox" checked={prodOn} onChange={() => alternar(p.id)} />
+              <img src={p.img} alt="" className="pd-editor__img" />
+              <strong>{p.nome}</strong>
+              <span className="pd-switch__ui" aria-hidden="true" />
+            </label>
+            {prodOn &&
+              p.grupos.map((g) => (
+                <div key={g.id} className="pd-editor__grupo">
+                  <h3>{g.titulo}</h3>
+                  <div className={g.comImagem ? 'pd-frutas pd-frutas--mini' : 'pd-chips'}>
+                    {g.opcoes.map((o) => {
+                      const k = chaveOpcao(p.id, g.id, o.id)
+                      const on = !desligados.has(k)
+                      return (
+                        <button
+                          key={o.id}
+                          type="button"
+                          className={`${g.comImagem ? 'pd-fruta' : 'pd-chip'}${on ? ' is-on' : ' is-off'}`}
+                          aria-pressed={on}
+                          onClick={() => alternar(k)}
+                        >
+                          {o.img && <img src={o.img} alt="" />}
+                          <span>{o.nome}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              ))}
+          </section>
+        )
+      })}
+      <div className="pd-editor__salvar">
+        {msg && <p className="pd-dica">{msg}</p>}
+        <button className="pd-btn" type="button" disabled={salvo} onClick={salvar}>
+          {salvo ? 'Tudo salvo' : 'Salvar cardápio'}
+        </button>
+      </div>
+    </main>
   )
 }

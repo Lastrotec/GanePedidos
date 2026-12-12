@@ -7,7 +7,7 @@
  *
  * Sem essas variáveis, em desenvolvimento, usa memória local.
  */
-import type { Pedido } from '../../src/pedidos/cardapio.js'
+import { desligadosPadrao, type Pedido } from '../../src/pedidos/cardapio.js'
 
 const URL_REDIS = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL
 const TOKEN_REDIS = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN
@@ -19,6 +19,7 @@ const K = {
   seq: 'gane:seq',
   ativos: 'gane:ativos',
   pausado: 'gane:pausado',
+  desligados: 'gane:desligados',
   pedido: (id: string) => `gane:pedido:${id}`,
 }
 /** Pedidos somem do banco 2 dias depois de criados. */
@@ -41,8 +42,8 @@ async function redis(cmds: Cmd[]): Promise<unknown[]> {
 }
 
 /* ---------- memória (só desenvolvimento) ---------- */
-const mem = (globalThis as unknown as { __ganeMem?: { seq: number; pedidos: Map<string, Pedido>; ativos: Set<string>; pausado: boolean } })
-mem.__ganeMem ??= { seq: 0, pedidos: new Map(), ativos: new Set(), pausado: false }
+const mem = (globalThis as unknown as { __ganeMem?: { seq: number; pedidos: Map<string, Pedido>; ativos: Set<string>; pausado: boolean; desligados: string[] | null } })
+mem.__ganeMem ??= { seq: 0, pedidos: new Map(), ativos: new Set(), pausado: false, desligados: null }
 const M = mem.__ganeMem
 
 export interface Store {
@@ -52,6 +53,8 @@ export interface Store {
   ativos(): Promise<Pedido[]>
   pausado(): Promise<boolean>
   setPausado(v: boolean): Promise<void>
+  desligados(): Promise<string[]>
+  setDesligados(v: string[]): Promise<void>
   zerar(): Promise<void>
 }
 
@@ -83,6 +86,13 @@ const redisStore: Store = {
   async setPausado(v) {
     await redis([v ? ['SET', K.pausado, '1'] : ['DEL', K.pausado]])
   },
+  async desligados() {
+    const [v] = await redis([['GET', K.desligados]])
+    return v ? (JSON.parse(String(v)) as string[]) : desligadosPadrao()
+  },
+  async setDesligados(v) {
+    await redis([['SET', K.desligados, JSON.stringify(v)]])
+  },
   async zerar() {
     await redis([['DEL', K.seq, K.ativos, K.pausado]])
   },
@@ -109,6 +119,12 @@ const memStore: Store = {
   },
   async setPausado(v) {
     M.pausado = v
+  },
+  async desligados() {
+    return M.desligados ?? desligadosPadrao()
+  },
+  async setDesligados(v) {
+    M.desligados = v
   },
   async zerar() {
     M.seq = 0

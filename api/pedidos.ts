@@ -35,13 +35,13 @@ export async function POST(req: Request): Promise<Response> {
   const nome = limpar(corpo.nome, 30)
   const mesa = limpar(corpo.mesa, 12)
   if (!nome) return erro('Informe seu nome.')
-  const itens = validarItens(corpo.itens)
+  const [pausado, ativos, desligados] = await Promise.all([store.pausado(), store.ativos(), store.desligados()])
+  const itens = validarItens(corpo.itens, desligados)
   if (typeof itens === 'string') return erro(itens)
 
-  const [pausado, ativos] = await Promise.all([store.pausado(), store.ativos()])
   const emPreparo = ativos.filter((p) => p.status === 'novo').length
   if (pausado || emPreparo >= cardapio.maxPedidosAbertos) {
-    return erro('Estamos com muitos pedidos agora. Tente de novo em alguns minutos. 🙏', 409)
+    return erro('Estamos com muitos pedidos agora. Tente de novo em alguns minutos.', 409)
   }
 
   const pedido: Pedido = {

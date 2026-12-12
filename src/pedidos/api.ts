@@ -1,4 +1,4 @@
-import type { EstadoFila, LinhaPedido, Pedido, StatusPedido, StatusPublico } from './cardapio'
+import type { EstadoFila, ItemEnviado, Pedido, StatusPedido, StatusPublico } from './cardapio'
 
 async function chamar<T>(caminho: string, init?: RequestInit, pin?: string): Promise<T> {
   const headers = new Headers(init?.headers)
@@ -26,7 +26,7 @@ export class ErroApi extends Error {
 
 export const api = {
   fila: () => chamar<EstadoFila>('/api/fila'),
-  criar: (nome: string, mesa: string, itens: LinhaPedido[]) =>
+  criar: (nome: string, mesa: string, itens: ItemEnviado[]) =>
     chamar<{ id: string; numero: number }>('/api/pedidos', {
       method: 'POST',
       body: JSON.stringify({ nome, mesa, itens }),
@@ -39,5 +39,7 @@ export const api = {
     chamar<Pedido>(`/api/pedidos?id=${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ status }) }, pin),
   pausar: (pin: string, pausado: boolean) =>
     chamar<{ pausado: boolean }>('/api/fila', { method: 'POST', body: JSON.stringify({ pausado }) }, pin),
+  salvarCardapio: (pin: string, desligados: string[]) =>
+    chamar<{ desligados: string[] }>('/api/fila', { method: 'POST', body: JSON.stringify({ desligados }) }, pin),
   zerar: (pin: string) => chamar<{ pausado: boolean }>('/api/fila', { method: 'POST', body: JSON.stringify({ zerar: true }) }, pin),
 }

@@ -42,7 +42,7 @@ export function QrCodes() {
         {codigos.map((c) => (
           <figure key={c.mesa} className="pd-qr__cartao">
             <Logo className="pd-qr__logo" />
-            <p className="pd-qr__chamada">Peça sem fila 🍹</p>
+            <p className="pd-qr__chamada">Peça sua Aroska sem fila</p>
             <img src={c.img} alt={`QR Code da mesa ${c.mesa}`} />
             <figcaption>
               <strong>Mesa {c.mesa}</strong>
