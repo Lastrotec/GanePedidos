@@ -1,0 +1,24 @@
+{
+  "id": "/garcom",
+  "name": "Ganê Painel",
+  "short_name": "Ganê Painel",
+  "description": "Pedidos do carrinho e administração dos eventos.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "start_url": "/garcom",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f3efe9",
+  "theme_color": "#ffffff",
+  "categories": ["business", "food"],
+  "icons": [
+    { "src": "/painel/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/painel/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/painel/icone-mascara-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Pedidos", "url": "/garcom", "icons": [{ "src": "/painel/icone-192.png", "sizes": "192x192" }] },
+    { "name": "Administração", "url": "/admin", "icons": [{ "src": "/painel/icone-192.png", "sizes": "192x192" }] }
+  ]
+}

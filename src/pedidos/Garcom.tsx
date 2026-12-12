@@ -7,6 +7,7 @@ import { chaveItens, type Evento, type LinhaPedido, type Pedido, type Produto, t
 /** Nome curto do item: a opção pronta, ou as escolhas principais ("Morango + Sprite"). */
 const tituloLinha = (l: LinhaPedido) => l.pronto ?? (l.detalhes.length ? l.detalhes.filter((d) => !d.startsWith('+')).join(' + ') || l.nome : l.nome)
 import { EditorCardapio } from './EditorCardapio'
+import { InstalarApp } from './Instalar'
 
 const CHAVE_PIN = 'gane:pin'
 const CHAVE_EVENTO = 'gane:evento-garcom'
@@ -442,6 +443,7 @@ function Quadro({ pin, onSair }: { pin: string; onSair: () => void }) {
                   <strong>Administração</strong>
                   <span>Eventos, catálogo, relatórios e limpeza</span>
                 </a>
+                <InstalarApp jeito="opcao" />
                 {evento && (
                   <button
                     type="button"

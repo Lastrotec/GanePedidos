@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Logo } from '../components/Logo'
 import { api, ErroApi } from './api'
+import { InstalarApp } from './Instalar'
 import { gruposAroska, paginaPadrao, slug, TEMAS, type Efeito, type Evento, type Grupo, type Opcao, type PaginaEvento, type Pedido, type Produto, type Pronto, type Tema, type TipoGrupo } from './cardapio'
 import { EditorCardapio } from './EditorCardapio'
 import { Entrar } from './Garcom'
@@ -44,6 +45,7 @@ function Painel({ pin }: { pin: string }) {
       <header className="gc-topo">
         <Logo className="gc-logo" />
         <span className="gc-evento gc-evento--fixo">Administração</span>
+        <InstalarApp jeito="mini" />
         <a className="gc-mini" href="/garcom">
           Painel do garçom
         </a>

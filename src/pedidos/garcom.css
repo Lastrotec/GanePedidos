@@ -1914,3 +1914,38 @@
 .gc-img--foto img {
   object-fit: cover;
 }
+
+/* ===== App instalado (Ganê Painel) ===== */
+.gc-dica-instalar {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 16px;
+  max-width: 260px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--marca);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.4;
+  box-shadow: var(--sombra);
+}
+.gc-topo {
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+}
+@media (display-mode: standalone) {
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
+  .gc {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .gc input,
+  .gc textarea {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}

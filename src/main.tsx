@@ -4,6 +4,7 @@ import '@fontsource-variable/montserrat/wght.css'
 import './styles/global.css'
 import './styles/site.css'
 import App from './App'
+import { ehPainel, iniciarPainel } from './pedidos/pwa'
 
 /**
  * Sistema de pedidos: fica no subdomínio pedidos.ganeeventos.com.br, escondido do site.
@@ -25,6 +26,7 @@ if (ehPedidos) {
   robots.content = 'noindex'
   document.head.appendChild(robots)
   document.title = 'Peça sem fila · Ganê'
+  if (ehPainel(rota)) iniciarPainel()
 }
 
 const root = document.getElementById('root')
