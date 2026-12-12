@@ -85,15 +85,15 @@ Olá, *{{1}}*!
 Seu pedido de *{{2}}* está pronto para retirada.
 Código do pedido: *{{3}}*. Apresente no balcão da Ganê.
 ```
-Amostras: {{1}} = `Marina`, {{2}} = `Aroska sem álcool (Morango e Sprite)`, {{3}} = `VWQ`
+Amostras: {{1}} = `Marina`, {{2}} = `Copinho de frutas (Morango e Uva)`, {{3}} = `VWQ`
 
-Não use a palavra "carrinho": a Meta lê como carrinho de compras e recusa como propaganda (INCORRECT_CATEGORY). O negrito sai dos asteriscos: selecione a variável e toque no **B** do editor (ou digite os `*` em volta).
+Não use "álcool" nem nome de drink nos exemplos: a Meta enquadra como venda de bebida alcoólica (política de comércio) e recusa. Não use a palavra "carrinho": a Meta lê como carrinho de compras e recusa como propaganda (INCORRECT_CATEGORY). O negrito sai dos asteriscos: selecione a variável e toque no **B** do editor (ou digite os `*` em volta).
 
 **Modelo 2: `pedido_na_mesa`** (usado quando a opção "Garçom leva na mesa" está ligada no evento)
 ```
 Olá, *{{1}}*! Seu pedido de *{{2}}* está pronto e o garçom vai levar até a mesa {{3}}.
 ```
-Amostras: {{1}} = `Marina`, {{2}} = `Aroska sem álcool (Morango e Sprite)`, {{3}} = `4`
+Amostras: {{1}} = `Marina`, {{2}} = `Copinho de frutas (Morango e Uva)`, {{3}} = `4`
 
 Cada modelo fica **Aprovado** (verde) em minutos ou em algumas horas.
 

@@ -77,6 +77,7 @@ export async function POST(req: Request): Promise<Response> {
     itens,
     status: 'novo',
     criadoEm: Date.now(),
+    ...(corpo.idioma === 'en' ? { idioma: 'en' as const } : {}),
   }
   for (let tentativa = 0; tentativa < 8; tentativa++) {
     pedido.codigo = gerarCodigo()

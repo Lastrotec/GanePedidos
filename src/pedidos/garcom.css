@@ -2009,3 +2009,30 @@
   background: color-mix(in srgb, var(--pronto) 12%, var(--papel));
   color: #12613a;
 }
+
+/* Convidado que pediu em inglês */
+.gc-card__quem .gc-ingles {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #24140c;
+  color: #fff;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.gc-en {
+  display: grid;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px dashed #d8cfc6;
+  border-radius: 12px;
+}
+.gc-en summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.gc-en[open] summary {
+  margin-bottom: 4px;
+}

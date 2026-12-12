@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Logo } from '../components/Logo'
 import { api, ErroApi } from './api'
 import { prepararSom, tocarAviso } from './aviso'
-import { chaveItens, descreverParaAviso, levaNaMesa, type Evento, type LinhaPedido, type Pedido, type Produto, type StatusPedido } from './cardapio'
+import { chaveItens, descreverParaAviso, levaNaMesa, telefoneInternacional, type Evento, type LinhaPedido, type Pedido, type Produto, type StatusPedido } from './cardapio'
 
 /** Nome curto do item: a opção pronta, ou as escolhas principais ("Morango + Sprite"). */
 const tituloLinha = (l: LinhaPedido) => l.pronto ?? (l.detalhes.length ? l.detalhes.filter((d) => !d.startsWith('+')).join(' + ') || l.nome : l.nome)
@@ -216,11 +216,18 @@ function Quadro({ pin, onSair }: { pin: string; onSair: () => void }) {
 
   const avisarWhats = async (p: Pedido) => {
     const nome = p.nome.split(' ')[0]
-    const pedido = descreverParaAviso(p.itens)
-    const texto = levaNaMesa(evento, p.mesa)
-      ? `Olá, *${nome}*! Seu pedido de *${pedido}* está pronto e o garçom vai levar até a mesa ${p.mesa}.`
-      : `Olá, *${nome}*! Seu pedido de *${pedido}* está pronto para retirada. Código do pedido: *${p.codigo}*. Apresente no balcão da Ganê.`
-    window.open(`https://wa.me/55${p.telefone}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener')
+    // Convidado que pediu em inglês recebe em inglês
+    const en = p.idioma === 'en'
+    const pedido = descreverParaAviso(p.itens, en ? 'en' : 'pt')
+    const mesa = levaNaMesa(evento, p.mesa)
+    const texto = en
+      ? mesa
+        ? `Hi *${nome}*! Your order of *${pedido}* is ready and a waiter will bring it to table ${p.mesa}.`
+        : `Hi *${nome}*! Your order of *${pedido}* is ready for pickup. Order code: *${p.codigo}*. Show it at the Ganê counter.`
+      : mesa
+        ? `Olá, *${nome}*! Seu pedido de *${pedido}* está pronto e o garçom vai levar até a mesa ${p.mesa}.`
+        : `Olá, *${nome}*! Seu pedido de *${pedido}* está pronto para retirada. Código do pedido: *${p.codigo}*. Apresente no balcão da Ganê.`
+    window.open(`https://wa.me/${telefoneInternacional(p.telefone)}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener')
     await api.mudar(pin, p.id, { avisadoWhats: true }).catch(() => {})
     void ler()
   }
@@ -554,6 +561,11 @@ function Cartao({
         </div>
         <p className="gc-card__quem">
           <strong>{p.nome}</strong>
+          {p.idioma === 'en' && (
+            <span className="gc-ingles" title="Convidado pediu em inglês">
+              EN
+            </span>
+          )}
           {p.mesa && <span className={naMesa ? 'gc-leva' : undefined}>{naMesa ? `Levar à mesa ${p.mesa}` : `Mesa ${p.mesa}`}</span>}
           {unidades > 1 && <span>{unidades} itens</span>}
         </p>

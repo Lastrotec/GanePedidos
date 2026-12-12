@@ -49,15 +49,32 @@ Olá, *{{1}}*!
 Seu pedido de *{{2}}* está pronto para retirada.
 Código do pedido: *{{3}}*. Apresente no balcão da Ganê.
 ```
-Exemplos: {{1}} = `Marina`, {{2}} = `Aroska sem álcool (Morango e Sprite)`, {{3}} = `VWQ`
+Exemplos: {{1}} = `Marina`, {{2}} = `Copinho de frutas (Morango e Uva)`, {{3}} = `VWQ`
 
-Não use a palavra "carrinho": a Meta lê como carrinho de compras e recusa como propaganda (INCORRECT_CATEGORY). O negrito sai dos asteriscos: selecione a variável e toque no **B** do editor (ou digite os `*` em volta).
+Não use "álcool" nem nome de drink nos exemplos: a Meta enquadra como venda de bebida alcoólica (política de comércio) e recusa. Não use a palavra "carrinho": a Meta lê como carrinho de compras e recusa como propaganda (INCORRECT_CATEGORY). O negrito sai dos asteriscos: selecione a variável e toque no **B** do editor (ou digite os `*` em volta).
 
 **`pedido_na_mesa`** (só se for usar a opção "Garçom leva na mesa")
 ```
 Olá, *{{1}}*! Seu pedido de *{{2}}* está pronto e o garçom vai levar até a mesa {{3}}.
 ```
-Exemplos: {{1}} = `Marina`, {{2}} = `Aroska sem álcool (Morango e Sprite)`, {{3}} = `4`
+Exemplos: {{1}} = `Marina`, {{2}} = `Copinho de frutas (Morango e Uva)`, {{3}} = `4`
+
+**Versão em inglês** (para quem escolhe EN na página de pedidos): no mesmo modelo, use **+ Adicionar idioma**, escolha **Inglês** (English) e cole. Não use "Tradução com IA", que gasta créditos.
+
+`pedido_pronto` em inglês:
+```
+Hi *{{1}}*!
+Your order of *{{2}}* is ready for pickup.
+Order code: *{{3}}*. Show it at the Ganê counter.
+```
+Examples: {{1}} = `Marina`, {{2}} = `Fruit cup (Strawberry and Grape)`, {{3}} = `VWQ`
+
+`pedido_na_mesa` em inglês (se usar a mesa):
+```
+Hi *{{1}}*! Your order of *{{2}}* is ready and a waiter will bring it to table {{3}}.
+```
+
+Sem a versão em inglês aprovada, o convidado que pediu em inglês recebe a mensagem em português. Se o painel só oferecer "Inglês (EUA)", escolha esse e coloque na Vercel a variável `WHATSAPP_IDIOMA_EN` = `en_US`.
 
 Espere aparecerem como **Approved** (Aprovado). Leva de minutos a algumas horas.
 
@@ -87,7 +104,7 @@ As tarifas da Meta passam a ser cobradas pela YCloud. Se o painel pedir, cadastr
 
 1. Abra **pedidos.ganeeventos.com.br/admin**, aba **Sistema**.
 2. O quadro **WhatsApp automático** deve mostrar **Configurado**.
-3. Coloque o seu número e toque em **Enviar teste**, uma vez para cada modelo.
+3. Coloque o seu número e toque em **Enviar teste**, uma vez para cada modelo (há a opção "Pedido pronto (inglês)" para testar a versão em inglês).
 4. Se der erro, o quadro mostra em português o que aconteceu.
 
 O app "Gane Pedidos" criado no painel de desenvolvedores da Meta não é usado neste caminho. Pode ficar lá, sem problema.

@@ -24,9 +24,11 @@
  *
  * Passo a passo direto na Meta: docs/WHATSAPP-META.md
  * Os modelos precisam estar aprovados na Meta (categoria Utilidade, idioma pt_BR).
+ * Convidado que pediu pelo site em inglês recebe o mesmo modelo no idioma "en" (Inglês),
+ * adicionado no mesmo modelo com "Adicionar idioma". Sem a versão em inglês aprovada, vai em português.
  * Se o envio falhar, o painel do garçom mostra o botão para avisar manualmente.
  */
-import { descreverParaAviso, type Pedido } from '../../src/pedidos/cardapio.js'
+import { descreverParaAviso, telefoneInternacional, type Pedido } from '../../src/pedidos/cardapio.js'
 
 const TOKEN = process.env.WHATSAPP_TOKEN
 const PHONE_ID = process.env.WHATSAPP_PHONE_ID
@@ -37,6 +39,8 @@ const NUMERO = digitos.length === 10 || digitos.length === 11 ? `55${digitos}` :
 const PELA_YCLOUD = Boolean(YCLOUD_KEY && NUMERO)
 const MODELO_PRONTO = process.env.WHATSAPP_TEMPLATE || 'pedido_pronto'
 const MODELO_MESA = process.env.WHATSAPP_TEMPLATE_MESA || 'pedido_na_mesa'
+/** Código do idioma da versão em inglês do modelo: "en" (Inglês) ou "en_US" (Inglês EUA). */
+const IDIOMA_EN = process.env.WHATSAPP_IDIOMA_EN || 'en'
 
 export const whatsAutomatico = PELA_YCLOUD || Boolean(TOKEN && PHONE_ID)
 
@@ -49,7 +53,7 @@ const ERROS_META: Record<number, string> = {
   131042: 'Problema de pagamento na conta do WhatsApp. Confira a forma de pagamento no Gerenciador do WhatsApp.',
   131047: 'Fora da janela de 24 h: só modelos aprovados podem ser enviados.',
   132000: 'O modelo tem um número diferente de variáveis. Confira o texto do modelo na Meta.',
-  132001: 'Modelo não encontrado ou ainda não aprovado em português (pt_BR).',
+  132001: 'Modelo não encontrado ou ainda não aprovado nesse idioma.',
   132015: 'O modelo foi pausado pela Meta por baixa qualidade.',
   133010: 'O número da Ganê ainda não foi registrado na API.',
 }
@@ -57,13 +61,15 @@ const ERROS_META: Record<number, string> = {
 interface Resultado {
   ok: boolean
   detalhe: string
+  codigo?: number
 }
 
-async function mandar(telefone: string, modelo: string, parametros: string[]): Promise<Resultado> {
+async function mandar(telefone: string, modelo: string, parametros: string[], idioma = 'pt_BR'): Promise<Resultado> {
   if (!whatsAutomatico) return { ok: false, detalhe: 'WhatsApp automático ainda não configurado: faltam YCLOUD_API_KEY e WHATSAPP_NUMERO na Vercel.' }
+  const para = telefoneInternacional(telefone)
   const template = {
     name: modelo,
-    language: { code: 'pt_BR' },
+    language: { code: idioma },
     components: [{ type: 'body', parameters: parametros.map((text) => ({ type: 'text', text })) }],
   }
   try {
@@ -72,13 +78,13 @@ async function mandar(telefone: string, modelo: string, parametros: string[]): P
           method: 'POST',
           headers: { 'X-API-Key': YCLOUD_KEY!, 'Content-Type': 'application/json' },
           signal: AbortSignal.timeout(8000),
-          body: JSON.stringify({ from: `+${NUMERO}`, to: `+55${telefone}`, type: 'template', template }),
+          body: JSON.stringify({ from: `+${NUMERO}`, to: `+${para}`, type: 'template', template }),
         })
       : await fetch(`https://graph.facebook.com/v21.0/${PHONE_ID}/messages`, {
           method: 'POST',
           headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
           signal: AbortSignal.timeout(6000),
-          body: JSON.stringify({ messaging_product: 'whatsapp', to: `55${telefone}`, type: 'template', template }),
+          body: JSON.stringify({ messaging_product: 'whatsapp', to: para, type: 'template', template }),
         })
     if (r.ok) return { ok: true, detalhe: 'Enviado.' }
     const texto = await r.text()
@@ -96,28 +102,37 @@ async function mandar(telefone: string, modelo: string, parametros: string[]): P
     } catch {
       /* resposta sem JSON */
     }
-    return { ok: false, detalhe: `${ERROS_META[codigo] ?? 'A Meta recusou o envio.'}${codigo ? ` (código ${codigo}${msg ? `: ${msg}` : ''})` : ''}` }
+    return { ok: false, codigo, detalhe: `${ERROS_META[codigo] ?? 'A Meta recusou o envio.'}${codigo ? ` (código ${codigo}${msg ? `: ${msg}` : ''})` : ''}` }
   } catch (e) {
     console.error('WhatsApp', modelo, e)
     return { ok: false, detalhe: 'A Meta não respondeu a tempo. Tente de novo.' }
   }
 }
 
-async function enviar(p: Pedido, modelo: string, parametros: string[]): Promise<boolean> {
-  if (!whatsAutomatico || !p.telefone) return false
-  return (await mandar(p.telefone, modelo, parametros)).ok
+/** Em inglês, se a versão "en" do modelo ainda não existe (ou não foi aprovada), manda em português. */
+async function mandarNoIdioma(telefone: string, modelo: string, pt: string[], en: string[] | null): Promise<Resultado> {
+  if (en) {
+    const r = await mandar(telefone, modelo, en, IDIOMA_EN)
+    if (r.ok || r.codigo !== 132001) return r
+  }
+  return mandar(telefone, modelo, pt)
 }
 
-const EXEMPLO = 'Aroska sem álcool (Morango e Sprite)'
+const EXEMPLO = 'Copinho de frutas (Morango e Uva)'
+const EXEMPLO_EN = 'Fruit cup (Strawberry and Grape)'
 
 /** Teste pelo /admin: manda um modelo com dados de exemplo e diz o que a Meta respondeu. */
-export function testarWhats(telefone: string, tipo: 'pronto' | 'mesa'): Promise<Resultado> {
+export function testarWhats(telefone: string, tipo: 'pronto' | 'mesa' | 'pronto-en'): Promise<Resultado> {
   if (tipo === 'mesa') return mandar(telefone, MODELO_MESA, ['Teste', EXEMPLO, '4'])
+  if (tipo === 'pronto-en') return mandar(telefone, MODELO_PRONTO, ['Test', EXEMPLO_EN, 'ABC'], IDIOMA_EN)
   return mandar(telefone, MODELO_PRONTO, ['Teste', EXEMPLO, 'ABC'])
 }
 
-export function avisarPronto(p: Pedido, naMesa = false) {
+export async function avisarPronto(p: Pedido, naMesa = false): Promise<boolean> {
+  if (!whatsAutomatico || !p.telefone) return false
   const nome = p.nome.split(' ')[0]
-  const pedido = descreverParaAviso(p.itens)
-  return naMesa ? enviar(p, MODELO_MESA, [nome, pedido, p.mesa]) : enviar(p, MODELO_PRONTO, [nome, pedido, p.codigo])
+  const final = naMesa ? p.mesa : p.codigo
+  const modelo = naMesa ? MODELO_MESA : MODELO_PRONTO
+  const en = p.idioma === 'en' ? [nome, descreverParaAviso(p.itens, 'en'), final] : null
+  return (await mandarNoIdioma(p.telefone, modelo, [nome, descreverParaAviso(p.itens), final], en)).ok
 }

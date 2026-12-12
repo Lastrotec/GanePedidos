@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Logo } from '../components/Logo'
 import { api, ErroApi } from './api'
 import { InstalarApp } from './Instalar'
-import { gruposAroska, mascaraTelefone, paginaPadrao, slug, TEMAS, type Efeito, type Evento, type Grupo, type Opcao, type PaginaEvento, type Pedido, type Produto, type Pronto, type Tema, type TipoGrupo } from './cardapio'
+import { gruposAroska, mascaraTelefone, paginaPadrao, paginaPadraoEn, slug, TEMAS, type Efeito, type Evento, type Grupo, type Opcao, type PaginaEvento, type Pedido, type Produto, type Pronto, type Tema, type TipoGrupo } from './cardapio'
 import { EditorCardapio } from './EditorCardapio'
 import { Entrar } from './Garcom'
 
@@ -223,10 +223,18 @@ function EditarEvento({
   const [pg, setPg] = useState<PaginaEvento>(ev.pagina ?? {})
   const [naMesa, setNaMesa] = useState(Boolean(ev.naMesa))
   const padrao = paginaPadrao(f.tema)
-  const campo = (k: 'titulo' | 'destaque' | 'texto' | 'botao' | 'pronto', rotulo: string, max: number) => (
+  const padraoEn = paginaPadraoEn(f.tema)
+  type Texto = 'titulo' | 'destaque' | 'texto' | 'botao' | 'pronto'
+  const campo = (k: Texto, rotulo: string, max: number) => (
     <label className="gc-campo">
       <span>{rotulo}</span>
       <input value={pg[k] ?? ''} maxLength={max} placeholder={padrao[k]} onChange={(e) => setPg({ ...pg, [k]: e.target.value })} />
+    </label>
+  )
+  const campoEn = (k: Texto, rotulo: string, max: number) => (
+    <label className="gc-campo">
+      <span>{rotulo}</span>
+      <input lang="en" value={pg.en?.[k] ?? ''} maxLength={max} placeholder={padraoEn[k]} onChange={(e) => setPg({ ...pg, en: { ...pg.en, [k]: e.target.value } })} />
     </label>
   )
   return (
@@ -254,6 +262,15 @@ function EditarEvento({
           {campo('texto', 'Texto abaixo do título', 140)}
           {campo('botao', 'Botão', 30)}
           {campo('pronto', 'Mensagem quando fica pronto', 90)}
+          <details className="gc-en">
+            <summary>Textos em inglês (para quem escolhe EN)</summary>
+            <p className="gc-editor__ajuda">Em branco, vale o texto padrão em inglês (em cinza).</p>
+            {campoEn('titulo', 'Title', 40)}
+            {campoEn('destaque', 'Highlight', 30)}
+            {campoEn('texto', 'Text', 140)}
+            {campoEn('botao', 'Button', 30)}
+            {campoEn('pronto', 'Ready message', 90)}
+          </details>
           <label className="gc-campo gc-campo--cor">
             <span>Cor de destaque</span>
             <input type="color" value={pg.cor ?? padrao.cor} onChange={(e) => setPg({ ...pg, cor: e.target.value })} />
@@ -871,7 +888,7 @@ function Relatorios({ pin, eventos, falha }: { pin: string; eventos: Evento[]; f
 
 function TesteWhats({ pin, whats, falha }: { pin: string; whats: boolean | null; falha: (e: unknown) => void }) {
   const [tel, setTel] = useState('')
-  const [tipo, setTipo] = useState<'pronto' | 'mesa'>('pronto')
+  const [tipo, setTipo] = useState<'pronto' | 'mesa' | 'pronto-en'>('pronto')
   const [enviando, setEnviando] = useState(false)
   const [res, setRes] = useState<{ ok: boolean; detalhe: string } | null>(null)
   return (
@@ -887,6 +904,7 @@ function TesteWhats({ pin, whats, falha }: { pin: string; whats: boolean | null;
         <select className="gc-evento" value={tipo} onChange={(e) => setTipo(e.target.value as typeof tipo)} aria-label="Modelo">
           <option value="pronto">Pedido pronto (balcão)</option>
           <option value="mesa">Pedido pronto (na mesa)</option>
+          <option value="pronto-en">Pedido pronto (inglês)</option>
         </select>
         <button
           type="button"

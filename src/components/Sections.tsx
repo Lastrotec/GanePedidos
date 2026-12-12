@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { safeUrl, site } from '../config/site'
+import { safeUrl } from '../config/site'
+import { useSite } from '../config/useSite'
+import { useIdioma } from '../idioma'
+import { IconeInstagram } from './TrocaIdioma'
 import { useReveal } from '../motion/useReveal'
 import { Logo } from './Logo'
 
@@ -16,9 +19,12 @@ export function IconeWhatsApp({ size = 20 }: { size?: number }) {
   )
 }
 
-/** Botão fixo de WhatsApp no canto da tela. */
+/** Botões fixos no canto da tela: Instagram (menor, em cima) e WhatsApp. */
 export function WhatsFlutuante() {
+  const site = useSite()
+  const en = useIdioma() === 'en'
   const whatsapp = safeUrl(site.contacts.whatsapp)
+  const instagram = safeUrl(site.contacts.instagram)
   // No celular, só aparece depois da primeira tela (não cobre o botão do topo)
   const [visivel, setVisivel] = useState(false)
   useEffect(() => {
@@ -31,14 +37,26 @@ export function WhatsFlutuante() {
       window.removeEventListener('resize', ver)
     }
   }, [])
-  if (!whatsapp || !visivel) return null
+  if ((!whatsapp && !instagram) || !visivel) return null
   return (
-    <a className="whats-fixo" href={whatsapp} target="_blank" rel="noopener noreferrer" aria-label="Fale com a Ganê no WhatsApp">
-      <span className="whats-fixo__rotulo">Fale com a gente</span>
-      <span className="whats-fixo__bola">
-        <IconeWhatsApp size={28} />
-      </span>
-    </a>
+    <div className="fixos">
+      {instagram && (
+        <a className="whats-fixo whats-fixo--insta" href={instagram} target="_blank" rel="noopener noreferrer" aria-label={`Instagram ${site.contacts.instagramUsuario}`}>
+          <span className="whats-fixo__rotulo">{site.contacts.instagramUsuario}</span>
+          <span className="whats-fixo__bola">
+            <IconeInstagram size={22} />
+          </span>
+        </a>
+      )}
+      {whatsapp && (
+        <a className="whats-fixo" href={whatsapp} target="_blank" rel="noopener noreferrer" aria-label={en ? 'Message Ganê on WhatsApp' : 'Fale com a Ganê no WhatsApp'}>
+          <span className="whats-fixo__rotulo">{en ? 'Contact us' : 'Fale com a gente'}</span>
+          <span className="whats-fixo__bola">
+            <IconeWhatsApp size={28} />
+          </span>
+        </a>
+      )}
+    </div>
   )
 }
 
@@ -47,7 +65,7 @@ function Lines({ lines, accentLast = false }: { lines: string[]; accentLast?: bo
   return (
     <>
       {lines.map((l, i) => (
-        <span key={l} className="mask">
+        <span key={i} className="mask">
           <span data-reveal="line" className={accentLast && i === lines.length - 1 ? 'accent' : undefined}>
             {l}
           </span>
@@ -59,6 +77,7 @@ function Lines({ lines, accentLast = false }: { lines: string[]; accentLast?: bo
 
 export function AboutSection() {
   const ref = useRef<HTMLElement>(null)
+  const site = useSite()
   useReveal(ref)
   const { about } = site
   return (
@@ -87,6 +106,7 @@ export function AboutSection() {
 
 export function ExperiencesSection() {
   const ref = useRef<HTMLElement>(null)
+  const site = useSite()
   useReveal(ref)
   const { experiences } = site
   return (
@@ -119,6 +139,7 @@ export function ExperiencesSection() {
 
 export function EventsSection() {
   const ref = useRef<HTMLElement>(null)
+  const site = useSite()
   useReveal(ref)
   const { events } = site
   return (
@@ -133,7 +154,7 @@ export function EventsSection() {
         </h2>
         <ul className="events__list">
           {events.items.map((item, i) => (
-            <li key={item} className="glass--dark" data-reveal data-reveal-delay={String(i * 0.05)}>
+            <li key={i} className="glass--dark" data-reveal data-reveal-delay={String(i * 0.05)}>
               <span className="events__n">{String(i + 1).padStart(2, '0')}</span>
               {item}
             </li>
@@ -149,6 +170,7 @@ export function EventsSection() {
 
 export function SalvadorSection() {
   const ref = useRef<HTMLElement>(null)
+  const site = useSite()
   useReveal(ref)
   const { salvador } = site
   return (
@@ -175,6 +197,7 @@ export function SalvadorSection() {
 
 export function ComingSoon() {
   const ref = useRef<HTMLElement>(null)
+  const site = useSite()
   useReveal(ref)
   const { comingSoon } = site
   const instagram = safeUrl(site.contacts.instagram)
@@ -190,6 +213,7 @@ export function ComingSoon() {
         </h2>
         {instagram && (
           <a className="btn btn--caramel" href={instagram} target="_blank" rel="noopener noreferrer" data-reveal>
+            <IconeInstagram />
             {comingSoon.instagramCta}
           </a>
         )}
@@ -205,6 +229,8 @@ export function ComingSoon() {
 }
 
 export function Footer() {
+  const site = useSite()
+  const en = useIdioma() === 'en'
   const year = new Date().getFullYear()
   const instagram = safeUrl(site.contacts.instagram)
   const whatsapp = safeUrl(site.contacts.whatsapp)
@@ -234,7 +260,7 @@ export function Footer() {
           </ul>
         )}
         <p className="footer__copy">
-          © {year} {site.name}. Todos os direitos reservados.
+          © {year} {site.name}. {!en ? 'Todos os direitos reservados.' : 'All rights reserved.'}
         </p>
       </div>
     </footer>

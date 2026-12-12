@@ -5,6 +5,7 @@
  *   em /admin. `catalogoPadrao` é só o ponto de partida.
  * - Cada evento liga/desliga o que vai servir (`desligados`) e tem seus QR Codes.
  */
+import { noIdioma } from './traducao.js'
 
 /* ------------------------------- Catálogo ------------------------------- */
 
@@ -254,9 +255,12 @@ export interface PaginaEvento {
   fundo?: string
   /** Cor de destaque (#rrggbb). */
   cor?: string
+  /** Os mesmos textos em inglês (vazio = texto padrão em inglês). */
+  en?: TextosPagina
 }
+export type TextosPagina = Partial<Pick<PaginaEvento, 'titulo' | 'destaque' | 'texto' | 'botao' | 'pronto'>>
 
-type PaginaCompleta = Required<Omit<PaginaEvento, 'fundo' | 'cor'>> & { fundo: string; cor: string }
+type PaginaCompleta = Required<Omit<PaginaEvento, 'fundo' | 'cor' | 'en'>> & { fundo: string; cor: string }
 const PAGINAS: Record<Tema, PaginaCompleta> = {
   refresh: {
     titulo: 'Sua Aroska,',
@@ -287,6 +291,39 @@ const PAGINAS: Record<Tema, PaginaCompleta> = {
   },
 }
 export const paginaPadrao = (tema: Tema): PaginaCompleta => ({ ...(PAGINAS[tema] ?? PAGINAS.refresh) })
+
+const PAGINAS_EN: Record<Tema, Required<TextosPagina>> = {
+  refresh: {
+    titulo: 'Your Aroska,',
+    destaque: 'no line.',
+    texto: 'Order from your phone. We will text you on WhatsApp when it is ready.',
+    botao: 'Start my order',
+    pronto: 'Show your code at the Ganê counter.',
+  },
+  chocolate: {
+    titulo: 'Your chocolate fruit cup,',
+    destaque: 'no line.',
+    texto: 'Pick your fruit and the fountain chocolate from your phone. We will text you on WhatsApp when it is ready.',
+    botao: 'Build my cup',
+    pronto: 'Pick up your cup at the Ganê chocolate fountain.',
+  },
+  fondue: {
+    titulo: 'Your fondue,',
+    destaque: 'no line.',
+    texto: 'Fruit on a stick with chocolate, your way. We will text you on WhatsApp when it is ready.',
+    botao: 'I want my fondue',
+    pronto: 'Pick up your stick at the Ganê fondue.',
+  },
+}
+export const paginaPadraoEn = (tema: Tema): Required<TextosPagina> => ({ ...(PAGINAS_EN[tema] ?? PAGINAS_EN.refresh) })
+
+/** Página do convidado no idioma: em inglês vale o texto em inglês do evento ou o padrão em inglês. */
+export function paginaNoIdioma(tema: Tema, pagina: PaginaEvento | undefined, idioma: 'pt' | 'en'): PaginaCompleta {
+  const cheios = (o: object | undefined) => Object.fromEntries(Object.entries(o ?? {}).filter(([k, v]) => v && k !== 'en'))
+  const base = { ...paginaPadrao(tema), ...cheios(pagina) } as PaginaCompleta
+  if (idioma === 'pt') return base
+  return { ...base, ...paginaPadraoEn(tema), ...cheios(pagina?.en) }
+}
 
 export interface Evento {
   /** Usado no link do QR: /pedido?e=<id>&mesa=3 */
@@ -410,15 +447,18 @@ export interface LinhaPedido {
  * O que foi pedido, numa linha curta para o aviso do WhatsApp:
  * "Aroska sem álcool (Morango e Sprite)", "2x Fondue no palito (Morango, Kiwi e Uva) e Copinho de frutas (Tropical)".
  */
-export function descreverParaAviso(itens: LinhaPedido[]): string {
-  const e = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}` : (xs[0] ?? ''))
+export function descreverParaAviso(itens: LinhaPedido[], idioma: 'pt' | 'en' = 'pt'): string {
+  // Sem "sem álcool"/"Alcohol-free": a Meta barra mensagens que falam de álcool, mesmo para dizer que não tem
+  const t = (x: string) => noIdioma(x, idioma).replace(/\s*sem álcool/gi, '').replace(/alcohol-free\s*/gi, '').trim()
+  const e = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} ${idioma === 'en' ? 'and' : 'e'} ${xs[xs.length - 1]}` : (xs[0] ?? ''))
   const linhas = itens.map((l) => {
-    const sabor = l.pronto ?? e(l.detalhes.filter((d) => !d.startsWith('+')))
-    return `${l.qtd > 1 ? `${l.qtd}x ` : ''}${l.nome}${sabor ? ` (${sabor})` : ''}`
+    const sabor = l.pronto ? t(l.pronto) : e(l.detalhes.filter((d) => !d.startsWith('+')).map(t))
+    return `${l.qtd > 1 ? `${l.qtd}x ` : ''}${t(l.nome)}${sabor ? ` (${sabor})` : ''}`
   })
   const texto = e(linhas).replace(/\s+/g, ' ').trim()
   if (texto && texto.length <= 160) return texto
   const total = itens.reduce((s, l) => s + l.qtd, 0)
+  if (idioma === 'en') return `${total} ${total === 1 ? 'item' : 'items'}`
   return `${total} ${total === 1 ? 'item' : 'itens'}`
 }
 
@@ -444,7 +484,7 @@ export interface Pedido {
   codigo: string
   evento: string
   nome: string
-  /** Só dígitos, com DDD. */
+  /** Brasil: só dígitos, com DDD (71999999999). Fora do Brasil: + e o código do país (+14155550123). */
   telefone: string
   mesa: string
   itens: LinhaPedido[]
@@ -453,6 +493,8 @@ export interface Pedido {
   prontoEm?: number
   avisadoWhats?: boolean
   sobra?: Sobra
+  /** Convidado usou o site em inglês: o aviso do WhatsApp vai em inglês. */
+  idioma?: 'en'
 }
 
 /** Resposta pública para o convidado acompanhar o pedido. */
@@ -550,15 +592,24 @@ const DDDS = new Set(
  * Aceita +55, 0 na frente, código de operadora e o formato antigo sem o 9.
  */
 export function limparTelefone(v: unknown): string {
-  let d = String(v ?? '').replace(/\D/g, '')
+  const bruto = String(v ?? '').trim()
+  // Número de fora do Brasil: "+1 (415) 555-0123" vira "+14155550123"
+  if (/^(\+|00)/.test(bruto)) {
+    const i = bruto.replace(/\D/g, '').replace(/^00/, '')
+    if (!i.startsWith('55')) return `+${i}`
+  }
+  let d = bruto.replace(/\D/g, '')
   if (d.length >= 12 && d.startsWith('55')) d = d.slice(2)
   d = d.replace(/^0+/, '')
   if (d.length === 13) d = d.slice(2)
   if (d.length === 10 && /[6-9]/.test(d[2])) d = `${d.slice(0, 2)}9${d.slice(2)}`
   return d
 }
+/** Fora do Brasil: + código do país e 7 a 14 dígitos. */
+export const telefoneDeFora = (t: string) => /^\+[1-9]\d{7,14}$/.test(t)
 export const telefoneValido = (t: string) =>
-  /^\d{11}$/.test(t) && DDDS.has(t.slice(0, 2)) && t[2] === '9' && !/^(\d)\1+$/.test(t.slice(3))
+  telefoneDeFora(t) ||
+  (/^\d{11}$/.test(t) && DDDS.has(t.slice(0, 2)) && t[2] === '9' && !/^(\d)\1+$/.test(t.slice(3)))
 /** Máscara enquanto digita; quem cola com +55 vê o número como colou até sair do campo. */
 export function mascaraTelefone(v: string): string {
   const d = v.replace(/\D/g, '')
@@ -571,8 +622,12 @@ export function ajustarTelefone(v: string): string {
   return telefoneValido(t) ? formatarTelefone(t) : v
 }
 export const AVISO_TELEFONE = 'Use um celular com DDD, ex.: (71) 99999-9999.'
+export const AVISO_TELEFONE_EN = 'Add your country code, e.g. +1 415 555 0123. Brazilian numbers: (71) 99999-9999.'
+/** Número completo para o WhatsApp, com o código do país e sem o +: 5571999999999 ou 14155550123. */
+export const telefoneInternacional = (t: string) => (t.startsWith('+') ? t.slice(1) : `55${t}`)
 
 export function formatarTelefone(t: string): string {
+  if (t.startsWith('+')) return t
   const d = t.replace(/\D/g, '').slice(0, 11)
   if (d.length <= 2) return d ? `(${d}` : ''
   if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`
@@ -681,10 +736,15 @@ export function validarPagina(v: unknown): PaginaEvento {
     ['botao', 30],
     ['pronto', 90],
   ]
+  const en = (b.en ?? {}) as Record<string, unknown>
+  const textosEn: TextosPagina = {}
   for (const [k, max] of campos) {
     const t = txt(b[k], max)
     if (t) out[k] = t
+    const e = txt(en[k], max)
+    if (e) textosEn[k as keyof TextosPagina] = e
   }
+  if (Object.keys(textosEn).length) out.en = textosEn
   if (b.fundo && imgOk(b.fundo)) out.fundo = String(b.fundo)
   if (corOk(b.cor)) out.cor = String(b.cor).toLowerCase()
   return out

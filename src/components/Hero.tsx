@@ -1,11 +1,15 @@
 import { useLayoutEffect, useRef } from 'react'
-import { safeUrl, site } from '../config/site'
+import { safeUrl } from '../config/site'
+import { useSite } from '../config/useSite'
+import { useIdioma } from '../idioma'
 import { gsap } from '../motion/gsap'
 import { useMotion } from '../motion/MotionProvider'
 
 export function Hero() {
   const { introDone, reducedMotion } = useMotion()
   const ref = useRef<HTMLElement>(null)
+  const site = useSite()
+  const en = useIdioma() === 'en'
   const instagram = safeUrl(site.contacts.instagram)
   const { hero, experiences } = site
 
@@ -48,7 +52,7 @@ export function Hero() {
           </p>
           <h1 id="hero-title" className="hero__title">
             {hero.titleLines.map((l, i) => (
-              <span key={l} className="hero__line">
+              <span key={i} className="hero__line">
                 <span className={i === hero.titleLines.length - 1 ? 'accent' : undefined}>{l}</span>
               </span>
             ))}
@@ -74,7 +78,7 @@ export function Hero() {
           </figcaption>
         </figure>
       </div>
-      <ul className="hero__strip" data-hero-in aria-label="O que a Ganê vai oferecer">
+      <ul className="hero__strip" data-hero-in aria-label={!en ? 'O que a Ganê vai oferecer' : 'What Ganê will offer'}>
         {experiences.items.map((e) => (
           <li key={e.id}>{e.title}</li>
         ))}

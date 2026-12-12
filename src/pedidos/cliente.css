@@ -1501,3 +1501,85 @@ html[data-tema] body {
   font-size: 0.74rem;
   color: var(--txt3);
 }
+
+/* =====================================================================
+   Idioma (PT | EN) e Instagram
+   ===================================================================== */
+.lq-topo__dir {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.idioma--pedido {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(20, 14, 10, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+.idioma--pedido button {
+  min-width: 34px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  opacity: 0.6;
+  cursor: pointer;
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease,
+    opacity 0.3s ease;
+}
+.idioma--pedido button.is-on {
+  background: #fff;
+  color: #1c120c;
+  opacity: 1;
+}
+.idioma--pedido button:focus-visible {
+  outline: 2px solid var(--acento, #ffc978);
+  outline-offset: 1px;
+}
+.lq-barra--centro .idioma--canto {
+  position: absolute;
+  right: 16px;
+}
+.lq-centro > .idioma--pedido {
+  margin-bottom: 4px;
+}
+
+.lq-insta {
+  justify-self: center;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px auto 0;
+  padding: 6px 10px;
+  border-radius: 999px;
+  color: var(--txt2, rgba(255, 255, 255, 0.7));
+  font-size: 0.78rem;
+  text-decoration: none;
+  opacity: 0.85;
+  transition: opacity 0.3s ease;
+}
+.lq-insta b {
+  font-weight: 600;
+  color: #fff;
+}
+.lq-insta:hover,
+.lq-insta:focus-visible {
+  opacity: 1;
+}
+.lq-acomp > .lq-insta,
+.lq-centro .lq-insta {
+  display: flex;
+  width: fit-content;
+}

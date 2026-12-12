@@ -814,11 +814,17 @@ a.pill:hover {
 .soon__inner .btn + .btn {
   margin-top: 14px;
 }
-.whats-fixo {
+.fixos {
   position: fixed;
   right: max(18px, env(safe-area-inset-right));
   bottom: calc(18px + env(safe-area-inset-bottom));
   z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 14px;
+}
+.whats-fixo {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -863,6 +869,22 @@ a.pill:hover {
   opacity: 1;
   transform: none;
 }
+/* Instagram: bola menor, acima do WhatsApp, com o degradê da marca */
+.whats-fixo--insta {
+  margin-right: 5px;
+  animation-delay: 1.05s;
+}
+.whats-fixo--insta .whats-fixo__bola {
+  width: 48px;
+  height: 48px;
+  background: radial-gradient(circle at 30% 107%, #fdd56e 0%, #fdc35a 8%, #f4743d 40%, #d92e7f 62%, #8a3ab9 95%);
+  box-shadow:
+    0 12px 26px -12px rgba(150, 40, 110, 0.55),
+    0 0 0 4px rgba(255, 255, 255, 0.9);
+}
+.whats-fixo--insta .whats-fixo__rotulo {
+  letter-spacing: 0.02em;
+}
 @keyframes whats-entra {
   from {
     opacity: 0;
@@ -872,5 +894,61 @@ a.pill:hover {
 @media (prefers-reduced-motion: reduce) {
   .whats-fixo {
     animation: none;
+  }
+}
+
+/* ---------- Idioma (PT | EN) ---------- */
+.header__acoes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.idioma {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(36, 20, 12, 0.07);
+}
+.idioma button {
+  min-width: 34px;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  opacity: 0.55;
+  cursor: pointer;
+  transition:
+    background-color 0.3s var(--ease),
+    opacity 0.3s var(--ease);
+}
+.idioma button.is-on {
+  background: var(--white);
+  opacity: 1;
+  box-shadow: 0 4px 10px -6px rgba(36, 20, 12, 0.45);
+}
+.idioma button:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+@media (max-width: 420px) {
+  .header__acoes .pill {
+    padding: 0 12px;
+    letter-spacing: 0.1em;
+  }
+  .idioma button {
+    min-width: 30px;
+    padding: 0 6px;
+  }
+}
+/* Celular estreito: o botão do WhatsApp fica no canto (aparece ao rolar) e no fim da página */
+@media (max-width: 389px) {
+  .header__acoes .pill {
+    display: none;
   }
 }

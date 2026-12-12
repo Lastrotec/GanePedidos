@@ -34,7 +34,9 @@ export const site = {
 
   contacts: {
     /** URL completa, ex.: 'https://www.instagram.com/perfil-real'. Vazio = oculto. */
-    instagram: '',
+    instagram: 'https://www.instagram.com/somosgane/',
+    /** O @ que aparece ao lado do ícone. */
+    instagramUsuario: '@somosgane',
     /** Link completo do WhatsApp, ex.: 'https://wa.me/5571XXXXXXXXX'. Vazio = oculto. */
     whatsapp: 'https://wa.me/5571982075647?text=' + encodeURIComponent('Olá! Vim pelo site da Ganê e quero saber mais para o meu evento.'),
   },
@@ -153,4 +155,89 @@ export function safeUrl(url: string | null | undefined): string | null {
   } catch {
     return null
   }
+}
+
+/** O mesmo site em inglês (fotos e contatos iguais, só muda o texto). */
+export const siteEn: typeof site = {
+  ...site,
+  statusLabel: 'Coming soon',
+  contacts: {
+    ...site.contacts,
+    whatsapp: 'https://wa.me/5571982075647?text=' + encodeURIComponent("Hi! I found Ganê's website and would like to know more for my event."),
+  },
+  seo: {
+    title: 'Ganê — Food experiences for events in Salvador, Brazil | Coming soon',
+    description: 'Food carts for events in Salvador, Brazil: alcohol-free tropical drinks, fondue, chocolate fountains and more.',
+  },
+  hero: {
+    ...site.hero,
+    eyebrow: 'Food experiences · Salvador',
+    titleLines: ['Moments', 'overflowing', 'with flavor.'],
+    text: 'Alcohol-free tropical drinks, fondue, chocolate fountains and much more for your party.',
+    cta: 'Meet Ganê',
+    photo: { ...site.hero.photo, alt: 'Ganê cart with a chocolate fountain, sweets and fruit under a white umbrella' },
+  },
+  about: {
+    ...site.about,
+    label: 'About',
+    titleLines: ['More than sweets.', 'Moments to remember.'],
+    paragraphs: [
+      'Ganê was born to bring flavor, charm and a special experience to every celebration.',
+      'We combine presentation, care and food experiences that make every gathering even more delicious.',
+    ],
+    photo: { ...site.about.photo, alt: 'Chocolate bonbons in paper cups' },
+  },
+  experiences: {
+    label: 'Experiences',
+    title: 'Flavor is part of the party.',
+    items: [
+      {
+        id: 'cascatas',
+        title: 'Chocolate fountains',
+        description: 'Chocolate in motion, for an irresistible moment.',
+        photo: { src: '/images/cascata.webp', alt: 'Chocolate fountain surrounded by strawberries, marshmallows and pretzels' },
+      },
+      {
+        id: 'carrinhos',
+        title: 'Food carts',
+        description: 'Serving it all: sweets, drinks, fondue and more.',
+        photo: { src: '/images/carrinho-2-800.webp', alt: 'Ganê food cart set up in a garden' },
+      },
+      {
+        id: 'drinks',
+        title: 'Alcohol-free drinks',
+        description: 'Refreshing, colorful and tropical.',
+        photo: { src: '/images/drinks-800.webp', alt: 'Colorful alcohol-free drinks with strawberry, lime and mint' },
+      },
+      {
+        id: 'outras',
+        title: 'More treats',
+        description: 'Fondue, fruit and much more than chocolate.',
+        photo: { src: '/images/fondue-800.webp', alt: 'Fondue with strawberry and peach, surrounded by fruit bowls' },
+      },
+    ],
+  },
+  events: {
+    ...site.events,
+    label: 'Events',
+    title: 'Wherever there is a reason to celebrate.',
+    items: ['Birthdays', 'Weddings', 'Graduations', 'Get-togethers', 'Corporate events', 'Special celebrations'],
+    support: 'From intimate gatherings to big celebrations, we want to be part of the moments worth remembering.',
+    photo: { ...site.events.photo, alt: 'Event table decorated with flowers and warm lights' },
+  },
+  salvador: {
+    ...site.salvador,
+    label: 'Salvador · Bahia',
+    title: 'Made to celebrate in Salvador.',
+    text: 'Ganê is coming to bring food experiences to events in Salvador, Bahia, Brazil.',
+    photo: { ...site.salvador.photo, alt: 'Cobblestone street in Pelourinho, Salvador' },
+  },
+  awayTitles: ['Come back!', 'Something is waiting for you…', 'You will not regret it'],
+  welcomeBackTitle: 'Yay, you are back!',
+  comingSoon: {
+    titleLines: ['Something delicious', 'is on its way.'],
+    signature: 'Coming soon to Salvador',
+    instagramCta: 'Follow us on Instagram',
+    whatsappCta: 'Message us on WhatsApp',
+  },
 }

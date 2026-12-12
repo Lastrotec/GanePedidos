@@ -1,15 +1,19 @@
 import { useEffect, useState } from 'react'
-import { safeUrl, site } from '../config/site'
+import { safeUrl } from '../config/site'
+import { useSite } from '../config/useSite'
+import { useIdioma } from '../idioma'
 import { Logo } from './Logo'
-
-const NAV = [
-  { href: '#sobre', label: 'Sobre' },
-  { href: '#experiencias', label: 'Experiências' },
-  { href: '#eventos', label: 'Eventos' },
-  { href: '#salvador', label: 'Salvador' },
-]
+import { TrocaIdioma } from './TrocaIdioma'
 
 export function Header() {
+  const site = useSite()
+  const en = useIdioma() === 'en'
+  const NAV = [
+    { href: '#sobre', label: site.about.label },
+    { href: '#experiencias', label: site.experiences.label },
+    { href: '#eventos', label: site.events.label },
+    { href: '#salvador', label: 'Salvador' },
+  ]
   const instagram = safeUrl(site.contacts.instagram)
   const whatsapp = safeUrl(site.contacts.whatsapp)
   const [scrolled, setScrolled] = useState(false)
@@ -28,7 +32,7 @@ export function Header() {
         <a href="#topo" className="header__logo" aria-label="Ganê, início">
           <Logo />
         </a>
-        <nav aria-label="Seções" className="header__nav">
+        <nav aria-label={en ? 'Sections' : 'Seções'} className="header__nav">
           <ul>
             {NAV.map((n) => (
               <li key={n.href}>
@@ -37,17 +41,20 @@ export function Header() {
             ))}
           </ul>
         </nav>
-        {instagram ? (
-          <a className="pill" href={instagram} target="_blank" rel="noopener noreferrer">
-            Instagram
-          </a>
-        ) : whatsapp ? (
-          <a className="pill" href={whatsapp} target="_blank" rel="noopener noreferrer">
-            Fale com a gente
-          </a>
-        ) : (
-          <span className="pill pill--static">{site.statusLabel}</span>
-        )}
+        <div className="header__acoes">
+          <TrocaIdioma className="idioma--site" />
+          {whatsapp ? (
+            <a className="pill" href={whatsapp} target="_blank" rel="noopener noreferrer">
+              {en ? 'Contact us' : 'Fale com a gente'}
+            </a>
+          ) : instagram ? (
+            <a className="pill" href={instagram} target="_blank" rel="noopener noreferrer">
+              Instagram
+            </a>
+          ) : (
+            <span className="pill pill--static">{site.statusLabel}</span>
+          )}
+        </div>
       </div>
     </header>
   )

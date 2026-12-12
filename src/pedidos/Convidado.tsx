@@ -1,5 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Logo } from '../components/Logo'
+import { IconeInstagram, TrocaIdioma } from '../components/TrocaIdioma'
+import { site } from '../config/site'
+import { emIngles as emInglesAgora, tx, useIdioma } from '../idioma'
+import { emIngles } from './traducao'
 import { BananaCortada, Copinho } from './Copinho'
 import { api, ErroApi } from './api'
 import { prepararSom, tocarAviso } from './aviso'
@@ -8,12 +12,14 @@ import {
   emAndamento,
   ajustarTelefone,
   AVISO_TELEFONE,
+  AVISO_TELEFONE_EN,
   formatarTelefone,
   limparNome,
   mascaraTelefone,
   nomeValido,
   limites,
   limparTelefone,
+  paginaNoIdioma,
   paginaPadrao,
   podeMontar,
   visualDoTema,
@@ -51,6 +57,22 @@ const lerPerfil = (): Perfil => {
 const TemaCtx = createContext<Tema>('refresh')
 
 const primeiroNome = (n: string) => n.trim().split(/\s+/)[0] ?? ''
+/** Texto do cardápio (nome de fruta, produto, descrição) no idioma escolhido. */
+const tc = (t: string) => (emInglesAgora() ? emIngles(t) : t)
+const avisoTelefone = () => tx(AVISO_TELEFONE, AVISO_TELEFONE_EN)
+const placeholderTel = () => tx('(71) 99999-9999', '+1 415 555 0123')
+
+/** Link discreto para o Instagram da Ganê. */
+function LinkInstagram({ texto }: { texto?: string }) {
+  if (!site.contacts.instagram) return null
+  return (
+    <a className="lq-insta" href={site.contacts.instagram} target="_blank" rel="noopener noreferrer">
+      <IconeInstagram size={15} />
+      {texto && <span>{texto}</span>}
+      <b>{site.contacts.instagramUsuario}</b>
+    </a>
+  )
+}
 
 export function Convidado() {
   const params = useMemo(() => new URLSearchParams(location.search), [])
@@ -63,6 +85,8 @@ export function Convidado() {
   const [pedidoId, setPedidoId] = useState<string | null>(() => localStorage.getItem(CHAVE_PEDIDO))
   const [tela, setTela] = useState<Tela>(() => (localStorage.getItem(CHAVE_PEDIDO) ? 'acompanhar' : 'entrada'))
   const [sacola, setSacola] = useState<ItemEnviado[]>([])
+  // Redesenha tudo ao trocar PT/EN (os textos leem o idioma na hora)
+  const idioma = useIdioma()
 
   useEffect(() => {
     let vivo = true
@@ -74,7 +98,7 @@ export function Convidado() {
           setFila(f)
           setErroFila('')
         })
-        .catch((e) => vivo && setErroFila(e instanceof ErroApi ? e.message : 'Sem conexão.'))
+        .catch((e) => vivo && setErroFila(e instanceof ErroApi ? e.message : tx('Sem conexão.', 'No connection.')))
     ler()
     const t = window.setInterval(ler, 20000)
     return () => {
@@ -87,11 +111,7 @@ export function Convidado() {
   // Visual: cascata e fondue usam as animações de chocolate
   const tema: Tema = visualDoTema(modo)
   // Personalização do evento (textos, foto de fundo, cor), com o padrão do modo por baixo
-  const pagina = useMemo(() => {
-    const padrao = paginaPadrao(modo)
-    const p = fila?.evento?.pagina ?? {}
-    return { ...padrao, ...Object.fromEntries(Object.entries(p).filter(([, v]) => v)) } as typeof padrao
-  }, [modo, fila?.evento?.pagina])
+  const pagina = useMemo(() => paginaNoIdioma(modo, fila?.evento?.pagina, idioma), [modo, fila?.evento?.pagina, idioma])
   useEffect(() => {
     document.documentElement.dataset.tema = tema
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#0c0a09')
@@ -120,7 +140,12 @@ export function Convidado() {
   } else if (!fila) {
     conteudo = <div className="lq-carregando">{erroFila || <span className="lq-gira" />}</div>
   } else if (!fila.evento) {
-    conteudo = <Aviso titulo="Pedidos fechados" texto="Este evento não está recebendo pedidos pelo QR Code agora. Fale com a equipe no carrinho." />
+    conteudo = (
+      <Aviso
+        titulo={tx('Pedidos fechados', 'Orders closed')}
+        texto={tx('Este evento não está recebendo pedidos pelo QR Code agora. Fale com a equipe no carrinho.', 'This event is not taking QR code orders right now. Please talk to our team at the cart.')}
+      />
+    )
   } else if (tela === 'buscar') {
     conteudo = (
       <Buscar
@@ -204,7 +229,7 @@ const Check = () => (
   </svg>
 )
 const Voltar = ({ onClick }: { onClick: () => void }) => (
-  <button type="button" className="lq-redondo lq-vidro" onClick={onClick} aria-label="Voltar">
+  <button type="button" className="lq-redondo lq-vidro" onClick={onClick} aria-label={tx('Voltar', 'Back')}>
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
       <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
@@ -223,6 +248,7 @@ function Aviso({ titulo, texto }: { titulo: string; texto: string }) {
   return (
     <main className="lq-tela lq-centro">
       <Logo tone="dark" className="lq-logo" />
+      <TrocaIdioma className="idioma--pedido" />
       <div className="lq-vidro lq-cartao">
         <h1 className="lq-titulo">{titulo}</h1>
         <p className="lq-texto">{texto}</p>
@@ -262,7 +288,14 @@ function Entrada({
       </div>
       <header className="lq-topo">
         <Logo tone="dark" className="lq-logo" />
-        {mesa && <span className="lq-chip lq-vidro">Mesa {mesa}</span>}
+        <span className="lq-topo__dir">
+          {mesa && (
+            <span className="lq-chip lq-vidro">
+              {tx('Mesa', 'Table')} {mesa}
+            </span>
+          )}
+          <TrocaIdioma className="idioma--pedido" />
+        </span>
       </header>
 
       <section className="lq-folha lq-vidro">
@@ -284,7 +317,7 @@ function Entrada({
         >
           <div className="lq-campos">
             <label className={`lq-campo${tocado && !nomeValido(nomeLimpo) ? ' is-erro' : ''}`}>
-              <span>Nome</span>
+              <span>{tx('Nome', 'Name')}</span>
               <input
                 value={nome}
                 onChange={(e) => setNome(e.target.value)}
@@ -292,7 +325,7 @@ function Entrada({
                 maxLength={40}
                 autoComplete="given-name"
                 autoCapitalize="words"
-                placeholder="Seu primeiro nome"
+                placeholder={tx('Seu primeiro nome', 'Your first name')}
               />
             </label>
             <label className={`lq-campo${tocado && !telefoneValido(telLimpo) ? ' is-erro' : ''}`}>
@@ -303,19 +336,20 @@ function Entrada({
                 onBlur={() => setTel(ajustarTelefone(tel))}
                 inputMode="tel"
                 autoComplete="tel"
-                placeholder="(71) 99999-9999"
+                placeholder={placeholderTel()}
               />
             </label>
           </div>
-          {tocado && !telefoneValido(telLimpo) && <p className="lq-erro">{AVISO_TELEFONE}</p>}
+          {tocado && !telefoneValido(telLimpo) && <p className="lq-erro">{avisoTelefone()}</p>}
           <button className="lq-btn" type="submit" disabled={fila.pausado}>
-            {fila.motivo === 'pausado' ? 'Pedidos pausados no momento' : fila.pausado ? 'Muitos pedidos agora, aguarde' : pagina.botao}
+            {fila.motivo === 'pausado' ? tx('Pedidos pausados no momento', 'Orders are paused right now') : fila.pausado ? tx('Muitos pedidos agora, aguarde', 'Lots of orders right now, please wait') : pagina.botao}
             {!fila.pausado && <Seta />}
           </button>
         </form>
         <button type="button" className="lq-link" onClick={onBuscar}>
-          Já pedi, quero acompanhar
+          {tx('Já pedi, quero acompanhar', 'I already ordered, track it')}
         </button>
+        <LinkInstagram texto={tx('Conheça a Ganê', 'Meet Ganê')} />
       </section>
     </main>
   )
@@ -337,7 +371,7 @@ function Buscar({ eventoId, telefone, onAchou, onVoltar }: { eventoId: string; t
       if (r.pedidos.length === 1) return onAchou(r.pedidos[0].id, limparTelefone(tel))
       setRes(r.pedidos)
     } catch (e) {
-      setErro(e instanceof ErroApi ? e.message : 'Erro ao buscar.')
+      setErro(e instanceof ErroApi ? e.message : tx('Erro ao buscar.', 'Could not search.'))
     } finally {
       setBuscando(false)
     }
@@ -349,11 +383,11 @@ function Buscar({ eventoId, telefone, onAchou, onVoltar }: { eventoId: string; t
         <Voltar onClick={onVoltar} />
       </header>
       <div className="lq-vidro lq-cartao">
-        <p className="lq-sobre">Acompanhar</p>
+        <p className="lq-sobre">{tx('Acompanhar', 'Track')}</p>
         <h1 className="lq-titulo">
-          Encontre seu <em>pedido</em>
+          {tx('Encontre seu', 'Find your')} <em>{tx('pedido', 'order')}</em>
         </h1>
-        <p className="lq-texto">Digite o WhatsApp que você usou.</p>
+        <p className="lq-texto">{tx('Digite o WhatsApp que você usou.', 'Enter the WhatsApp number you used.')}</p>
         <form
           className="lq-form"
           onSubmit={(e) => {
@@ -370,23 +404,23 @@ function Buscar({ eventoId, telefone, onAchou, onVoltar }: { eventoId: string; t
                 onBlur={() => setTel(ajustarTelefone(tel))}
                 inputMode="tel"
                 autoComplete="tel"
-                placeholder="(71) 99999-9999"
+                placeholder={placeholderTel()}
                 autoFocus
               />
             </label>
           </div>
           {erro && <p className="lq-erro">{erro}</p>}
           <button className="lq-btn" type="submit" disabled={buscando || !telefoneValido(limparTelefone(tel))}>
-            {buscando ? 'Procurando…' : 'Procurar'}
+            {buscando ? tx('Procurando…', 'Searching…') : tx('Procurar', 'Search')}
           </button>
         </form>
-        {res && res.length === 0 && <p className="lq-texto lq-vazio">Nenhum pedido em aberto com esse número.</p>}
+        {res && res.length === 0 && <p className="lq-texto lq-vazio">{tx('Nenhum pedido em aberto com esse número.', 'No open orders with this number.')}</p>}
         {res && res.length > 1 && (
           <div className="lq-lista">
             {res.map((p) => (
               <button key={p.id} type="button" className="lq-linha" onClick={() => onAchou(p.id, limparTelefone(tel))}>
                 <strong className="lq-mono">{p.codigo}</strong>
-                <span>{p.status === 'pronto' ? 'Pronto' : 'Em preparo'}</span>
+                <span>{p.status === 'pronto' ? tx('Pronto', 'Ready') : tx('Em preparo', 'Being made')}</span>
                 <Seta />
               </button>
             ))}
@@ -399,26 +433,28 @@ function Buscar({ eventoId, telefone, onAchou, onVoltar }: { eventoId: string; t
 
 /* ================================= Montar ================================ */
 
-const TITULOS: Record<string, [string, string]> = {
-  fruta: ['Escolha a', 'fruta'],
-  liquido: ['Agora, a', 'base'],
-  extra: ['Um toque', 'final?'],
+const TITULOS: Record<string, [string, string, string, string]> = {
+  fruta: ['Escolha a', 'fruta', 'Pick your', 'fruit'],
+  liquido: ['Agora, a', 'base', 'Now, the', 'base'],
+  extra: ['Um toque', 'final?', 'A final', 'touch?'],
 }
-const TITULOS_GRUPO: Record<string, [string, string]> = {
-  chocolate: ['Escolha o', 'chocolate'],
-  coberturas: ['Quer uma', 'cobertura?'],
+const TITULOS_GRUPO: Record<string, [string, string, string, string]> = {
+  chocolate: ['Escolha o', 'chocolate', 'Pick the', 'chocolate'],
+  coberturas: ['Quer uma', 'cobertura?', 'Want a', 'topping?'],
 }
 function tituloDoGrupo(g: Grupo): [string, string] {
-  if (TITULOS_GRUPO[g.id]) return TITULOS_GRUPO[g.id]
-  if (g.tipo === 'fruta' && g.max > 1) return ['Escolha as', 'frutas']
-  if (g.tipo === 'extra' && g.min > 0) return [g.titulo, '']
-  return TITULOS[g.tipo] ?? [g.titulo, '']
+  const en = emInglesAgora()
+  const par = (t: [string, string, string, string]): [string, string] => (en ? [t[2], t[3]] : [t[0], t[1]])
+  if (TITULOS_GRUPO[g.id]) return par(TITULOS_GRUPO[g.id])
+  if (g.tipo === 'fruta' && g.max > 1) return par(['Escolha as', 'frutas', 'Pick your', 'fruits'])
+  if (g.tipo === 'extra' && g.min > 0) return [tc(g.titulo), '']
+  return TITULOS[g.tipo] ? par(TITULOS[g.tipo]) : [tc(g.titulo), '']
 }
-const SUB_LIQUIDO: Record<string, string> = {
-  agua: 'Leve e natural',
-  sprite: 'Com gás, docinha',
-  'agua-gas': 'Com gás, sem açúcar',
-  tonica: 'Amarguinha, com gás',
+const SUB_LIQUIDO: Record<string, [string, string]> = {
+  agua: ['Leve e natural', 'Light and natural'],
+  sprite: ['Com gás, docinha', 'Sparkling and sweet'],
+  'agua-gas': ['Com gás, sem açúcar', 'Sparkling, no sugar'],
+  tonica: ['Amarguinha, com gás', 'Slightly bitter, sparkling'],
 }
 
 function Montar({
@@ -512,7 +548,7 @@ function Montar({
         <Voltar onClick={voltar} />
         {typeof atual === 'object' && passos.length > 1 && (
           <span className="lq-passos">
-            Passo {passo + 1} de {passos.length}
+            {tx('Passo', 'Step')} {passo + 1} {tx('de', 'of')} {passos.length}
           </span>
         )}
       </header>
@@ -522,14 +558,14 @@ function Montar({
         ))}
       </div>
 
-      {pausado && <p className="lq-alerta lq-vidro">Muitos pedidos agora. O preparo pode demorar um pouco mais.</p>}
+      {pausado && <p className="lq-alerta lq-vidro">{tx('Muitos pedidos agora. O preparo pode demorar um pouco mais.', 'Lots of orders right now. It may take a little longer.')}</p>}
 
       <section className={`lq-passo lq-passo--${dir > 0 ? 'frente' : 'tras'}`} key={passo}>
         {atual === 'produto' ? (
           <>
             <div className="lq-passo__cab">
               <h2 className="lq-titulo">
-                O que vai <em>ser?</em>
+                {tx('O que vai', 'What will it')} <em>{tx('ser?', 'be?')}</em>
               </h2>
             </div>
             <div className="lq-produtos">
@@ -552,8 +588,8 @@ function Montar({
                 >
                   <img src={pr.img} alt="" />
                   <span>
-                    <strong>{pr.nome}</strong>
-                    <small>{pr.descricao}</small>
+                    <strong>{tc(pr.nome)}</strong>
+                    <small>{tc(pr.descricao)}</small>
                   </span>
                   <Seta />
                 </button>
@@ -591,19 +627,19 @@ function PassoEstilo({ produto, onPronto, onMontar }: { produto: Produto; onPron
   return (
     <>
       <div className="lq-passo__cab">
-        <p className="lq-sobre lq-sobre--acento">{produto.nome}</p>
+        <p className="lq-sobre lq-sobre--acento">{tc(produto.nome)}</p>
         <h2 className="lq-titulo">
-          Escolha o <em>seu</em>
+          {tx('Escolha o', 'Pick')} <em>{tx('seu', 'yours')}</em>
         </h2>
-        <p className="lq-ajuda">Uma da casa ou do seu jeito</p>
+        <p className="lq-ajuda">{tx('Uma da casa ou do seu jeito', 'A house favorite or your way')}</p>
       </div>
       <div className="lq-prontos">
         {(produto.prontos ?? []).map((x, i) => (
           <button key={x.id} type="button" className="lq-pronto lq-vidro" style={{ animationDelay: `${i * 60}ms` }} onClick={() => onPronto(x)}>
             <Miniatura produto={produto} escolhas={x.escolhas} pronto={x} className="lq-pronto__copo" />
             <span className="lq-pronto__txt">
-              <strong>{x.nome}</strong>
-              <small>{x.descricao || descreverEscolhas(produto, x.escolhas).join(' · ')}</small>
+              <strong>{tc(x.nome)}</strong>
+              <small>{x.descricao ? tc(x.descricao) : descreverEscolhas(produto, x.escolhas).map(tc).join(' · ')}</small>
             </span>
             <Seta />
           </button>
@@ -616,8 +652,8 @@ function PassoEstilo({ produto, onPronto, onMontar }: { produto: Produto; onPron
               </svg>
             </span>
             <span className="lq-pronto__txt">
-              <strong>Montar do meu jeito</strong>
-              <small>Escolha cada ingrediente</small>
+              <strong>{tx('Montar do meu jeito', 'Make it my way')}</strong>
+              <small>{tx('Escolha cada ingrediente', 'Pick every ingredient')}</small>
             </span>
             <Seta />
           </button>
@@ -644,12 +680,19 @@ function PassoGrupo({
 }) {
   const escolhas = todas[g.id] ?? []
   const [antes, destaque] = tituloDoGrupo(g)
-  const ajuda = g.min === 0 ? (g.max > 1 ? `Opcional · até ${g.max}` : 'Opcional') : g.max > 1 ? `Escolha até ${g.max}` : 'Toque para escolher'
+  const ajuda =
+    g.min === 0
+      ? g.max > 1
+        ? tx(`Opcional · até ${g.max}`, `Optional · up to ${g.max}`)
+        : tx('Opcional', 'Optional')
+      : g.max > 1
+        ? tx(`Escolha até ${g.max}`, `Pick up to ${g.max}`)
+        : tx('Toque para escolher', 'Tap to choose')
 
   return (
     <>
       <div className="lq-passo__cab">
-        <p className="lq-sobre lq-sobre--acento">{produto.nome}</p>
+        <p className="lq-sobre lq-sobre--acento">{tc(produto.nome)}</p>
         <h2 className="lq-titulo">
           {antes} <em>{destaque}</em>
         </h2>
@@ -670,7 +713,7 @@ function PassoGrupo({
               <span className="lq-fruta__img">
                 {o.img && (o.id === 'banana' && escolhas.includes(o.id) ? <BananaCortada src={o.img} /> : <img src={o.img} alt="" draggable={false} />)}
               </span>
-              <span className="lq-fruta__nome">{o.nome}</span>
+              <span className="lq-fruta__nome">{tc(o.nome)}</span>
               <span className="lq-marca">
                 <Check />
               </span>
@@ -687,8 +730,8 @@ function PassoGrupo({
               <button key={o.id} type="button" className={`lq-extra lq-extra--radio${on ? ' is-on' : ''}`} onClick={() => onTocar(o.id)} aria-pressed={on}>
                 <IconeExtra o={o} />
                 <span className="lq-extra__txt">
-                  {o.nome}
-                  <small>{SUB_LIQUIDO[o.id] ?? (o.gas ? 'Com gás' : 'Sem gás')}</small>
+                  {tc(o.nome)}
+                  <small>{SUB_LIQUIDO[o.id] ? tx(...SUB_LIQUIDO[o.id]) : o.gas ? tx('Com gás', 'Sparkling') : tx('Sem gás', 'Still')}</small>
                 </span>
                 <span className="lq-marca">
                   <Check />
@@ -714,7 +757,7 @@ function PassoGrupo({
                   aria-pressed={on}
                 >
                   <IconeExtra o={o} />
-                  <span className="lq-extra__txt">{o.nome}</span>
+                  <span className="lq-extra__txt">{tc(o.nome)}</span>
                   <span className="lq-marca">
                     <Check />
                   </span>
@@ -731,13 +774,13 @@ function PassoGrupo({
           <button className="lq-btn" type="button" onClick={onSeguir} disabled={escolhas.length < g.min}>
             {escolhas.length < g.min
               ? g.max > 1
-                ? `Escolha até ${g.max}`
-                : 'Escolha uma opção'
+                ? tx(`Escolha até ${g.max}`, `Pick up to ${g.max}`)
+                : tx('Escolha uma opção', 'Pick an option')
               : g.tipo === 'extra' && !escolhas.length
-                ? 'Sem adicionais'
+                ? tx('Sem adicionais', 'No add-ons')
                 : ultimo
-                  ? 'Adicionar ao pedido'
-                  : 'Continuar'}
+                  ? tx('Adicionar ao pedido', 'Add to order')
+                  : tx('Continuar', 'Continue')}
             <Seta />
           </button>
         )}
@@ -750,8 +793,8 @@ function PassoGrupo({
 function Composicao({ produto, escolhas }: { produto: Produto; escolhas: Record<string, string[]> }) {
   const ops = produto.grupos.flatMap((g) => (escolhas[g.id] ?? []).map((id) => g.opcoes.find((o) => o.id === id)).filter((o): o is Opcao => Boolean(o)))
   if (!ops.length) return null
-  const principais = produto.grupos.filter((g) => g.tipo !== 'extra').flatMap((g) => (escolhas[g.id] ?? []).map((id) => g.opcoes.find((o) => o.id === id)?.nome ?? ''))
-  const extras = produto.grupos.filter((g) => g.tipo === 'extra').flatMap((g) => (escolhas[g.id] ?? []).map((id) => g.opcoes.find((o) => o.id === id)?.nome ?? ''))
+  const principais = produto.grupos.filter((g) => g.tipo !== 'extra').flatMap((g) => (escolhas[g.id] ?? []).map((id) => tc(g.opcoes.find((o) => o.id === id)?.nome ?? '')))
+  const extras = produto.grupos.filter((g) => g.tipo === 'extra').flatMap((g) => (escolhas[g.id] ?? []).map((id) => tc(g.opcoes.find((o) => o.id === id)?.nome ?? '')))
   return (
     <div className="lq-comp" aria-live="polite">
       <span className="lq-comp__fotos">
@@ -834,8 +877,8 @@ function Revisar({
       quem = { nome: limparNome(nome), telefone: limparTelefone(tel) }
       setNome(quem.nome)
       setTel(ajustarTelefone(tel))
-      if (!nomeValido(quem.nome)) return setErro('Informe seu nome.')
-      if (!telefoneValido(quem.telefone)) return setErro(AVISO_TELEFONE)
+      if (!nomeValido(quem.nome)) return setErro(tx('Informe seu nome.', 'Please enter your name.'))
+      if (!telefoneValido(quem.telefone)) return setErro(avisoTelefone())
       onPerfil(quem)
     }
     travado.current = true
@@ -843,10 +886,10 @@ function Revisar({
     setEnviando(true)
     prepararSom()
     try {
-      const r = await api.criar({ e: eventoId, nome: quem.nome, telefone: quem.telefone, mesa: mesa || mesaDigitada.trim(), itens: sacola })
+      const r = await api.criar({ e: eventoId, nome: quem.nome, telefone: quem.telefone, mesa: mesa || mesaDigitada.trim(), itens: sacola, ...(emInglesAgora() ? { idioma: 'en' as const } : {}) })
       onEnviado(r.id)
     } catch (e) {
-      setErro(e instanceof ErroApi ? e.message : 'Algo deu errado. Tente de novo.')
+      setErro(e instanceof ErroApi ? e.message : tx('Algo deu errado. Tente de novo.', 'Something went wrong. Please try again.'))
     } finally {
       travado.current = false
       setEnviando(false)
@@ -857,14 +900,14 @@ function Revisar({
     <main className="lq-tela lq-revisar">
       <header className="lq-barra">
         <Voltar onClick={onMais} />
-        <span className="lq-barra__titulo">Seu pedido</span>
+        <span className="lq-barra__titulo">{tx('Seu pedido', 'Your order')}</span>
       </header>
 
       <h1 className="lq-titulo lq-titulo--pagina">
-        Tudo <em>certo?</em>
+        {tx('Tudo', 'All')} <em>{tx('certo?', 'good?')}</em>
       </h1>
 
-      {sacola.length === 0 && <p className="lq-texto lq-vazio">Seu pedido está vazio.</p>}
+      {sacola.length === 0 && <p className="lq-texto lq-vazio">{tx('Seu pedido está vazio.', 'Your order is empty.')}</p>}
 
       <ul className="lq-itens">
         {sacola.map((it, i) => {
@@ -875,10 +918,10 @@ function Revisar({
             <li key={i} className="lq-item lq-vidro" style={{ animationDelay: `${i * 70}ms` }}>
               <Miniatura produto={p} escolhas={it.escolhas} pronto={pr} className="lq-item__copo" />
               <div className="lq-item__txt">
-                <strong>{pr ? pr.nome : p.nome}</strong>
-                <span>{[pr ? p.nome : '', ...descreverEscolhas(p, it.escolhas)].filter(Boolean).join(' · ')}</span>
+                <strong>{tc(pr ? pr.nome : p.nome)}</strong>
+                <span>{[pr ? p.nome : '', ...descreverEscolhas(p, it.escolhas)].filter(Boolean).map(tc).join(' · ')}</span>
               </div>
-              <button type="button" className="lq-item__x" aria-label={`Remover ${p.nome}`} onClick={() => onRemover(i)}>
+              <button type="button" className="lq-item__x" aria-label={`${tx('Remover', 'Remove')} ${tc(p.nome)}`} onClick={() => onRemover(i)}>
                 <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
                   <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
                 </svg>
@@ -890,7 +933,7 @@ function Revisar({
 
       {sacola.length < limites.maxItensPorPedido && (
         <button type="button" className="lq-mais" onClick={onMais}>
-          + Adicionar outra
+          {tx('+ Adicionar outra', '+ Add another')}
         </button>
       )}
 
@@ -898,7 +941,7 @@ function Revisar({
         {pedirDados ? (
           <div className="lq-campos">
             <label className="lq-campo">
-              <span>Nome</span>
+              <span>{tx('Nome', 'Name')}</span>
               <input
                 value={nome}
                 onChange={(e) => setNome(e.target.value)}
@@ -906,7 +949,7 @@ function Revisar({
                 maxLength={40}
                 autoComplete="given-name"
                 autoCapitalize="words"
-                placeholder="Seu primeiro nome"
+                placeholder={tx('Seu primeiro nome', 'Your first name')}
               />
             </label>
             <label className="lq-campo">
@@ -917,7 +960,7 @@ function Revisar({
                 onBlur={() => setTel(ajustarTelefone(tel))}
                 inputMode="tel"
                 autoComplete="tel"
-                placeholder="(71) 99999-9999"
+                placeholder={placeholderTel()}
               />
             </label>
           </div>
@@ -928,22 +971,26 @@ function Revisar({
               <strong>{perfil.nome}</strong>
               <small>{formatarTelefone(perfil.telefone)}</small>
             </span>
-            <em>Editar</em>
+            <em>{tx('Editar', 'Edit')}</em>
           </button>
         )}
         {naMesa &&
           (mesa ? (
-            <p className="lq-entrega">O garçom leva na mesa {mesa}.</p>
+            <p className="lq-entrega">{tx(`O garçom leva na mesa ${mesa}.`, `A waiter will bring it to table ${mesa}.`)}</p>
           ) : (
             <label className="lq-campo lq-campo--mesa">
-              <span>Mesa</span>
-              <input value={mesaDigitada} onChange={(e) => setMesaDigitada(e.target.value.slice(0, 12))} inputMode="numeric" placeholder="Número da mesa" />
-              <small>{mesaDigitada.trim() ? 'O garçom leva na sua mesa.' : 'Sem mesa? Você retira no balcão.'}</small>
+              <span>{tx('Mesa', 'Table')}</span>
+              <input value={mesaDigitada} onChange={(e) => setMesaDigitada(e.target.value.slice(0, 12))} inputMode="numeric" placeholder={tx('Número da mesa', 'Table number')} />
+              <small>
+                {mesaDigitada.trim()
+                  ? tx('O garçom leva na sua mesa.', 'A waiter will bring it to your table.')
+                  : tx('Sem mesa? Você retira no balcão.', 'No table? Pick it up at the counter.')}
+              </small>
             </label>
           ))}
         {erro && <p className="lq-erro">{erro}</p>}
         <button className="lq-btn" type="button" disabled={enviando || !sacola.length} onClick={enviar}>
-          {enviando ? 'Enviando…' : 'Enviar pedido'}
+          {enviando ? tx('Enviando…', 'Sending…') : tx('Enviar pedido', 'Place order')}
           {!enviando && <Seta />}
         </button>
       </div>
@@ -953,7 +1000,7 @@ function Revisar({
 
 /* =============================== Acompanhar ============================== */
 
-const ETAPAS = ['Recebido', 'Preparando', 'Pronto']
+const etapas = () => [tx('Recebido', 'Received'), tx('Preparando', 'Preparing'), tx('Pronto', 'Ready')]
 
 function Acompanhar({ id, telefone, fundo, msgPronto, onNovo }: { id: string; telefone: string; fundo: string; msgPronto: string; onNovo: () => void }) {
   const tema = useContext(TemaCtx)
@@ -975,7 +1022,7 @@ function Acompanhar({ id, telefone, fundo, msgPronto, onNovo }: { id: string; te
       setConfirmarCancelar(false)
       await ler()
     } catch (e) {
-      setErro(e instanceof ErroApi ? e.message : 'Não deu para cancelar. Tente de novo.')
+      setErro(e instanceof ErroApi ? e.message : tx('Não deu para cancelar. Tente de novo.', 'Could not cancel. Please try again.'))
     } finally {
       setCancelando(false)
     }
@@ -991,7 +1038,7 @@ function Acompanhar({ id, telefone, fundo, msgPronto, onNovo }: { id: string; te
       anterior.current = s.status
     } catch (e) {
       if (e instanceof ErroApi && e.status === 404) onNovo()
-      else setErro('Sem conexão… tentando de novo.')
+      else setErro(tx('Sem conexão… tentando de novo.', 'No connection… trying again.'))
     }
   }, [id, onNovo])
 
@@ -1012,7 +1059,11 @@ function Acompanhar({ id, telefone, fundo, msgPronto, onNovo }: { id: string; te
     let alt = false
     const t = window.setInterval(() => {
       alt = !alt
-      document.title = alt ? 'Seu pedido está pronto!' : p.naMesa ? `Pedido ${p.codigo} a caminho` : `Retire o pedido ${p.codigo}`
+      document.title = alt
+        ? tx('Seu pedido está pronto!', 'Your order is ready!')
+        : p.naMesa
+          ? tx(`Pedido ${p.codigo} a caminho`, `Order ${p.codigo} on its way`)
+          : tx(`Retire o pedido ${p.codigo}`, `Pick up order ${p.codigo}`)
     }, 1500)
     return () => {
       window.clearInterval(t)
@@ -1030,17 +1081,18 @@ function Acompanhar({ id, telefone, fundo, msgPronto, onNovo }: { id: string; te
           <h1 className="lq-titulo">
             {p.status === 'entregue' ? (
               <>
-                Bom proveito, <em>{primeiroNome(p.nome)}!</em>
+                {tx('Bom proveito,', 'Enjoy,')} <em>{primeiroNome(p.nome)}!</em>
               </>
             ) : (
-              'Pedido cancelado'
+              tx('Pedido cancelado', 'Order canceled')
             )}
           </h1>
-          <p className="lq-texto">{p.status === 'entregue' ? 'Que tal mais uma?' : 'Quer pedir outra coisa?'}</p>
+          <p className="lq-texto">{p.status === 'entregue' ? tx('Que tal mais uma?', 'How about another one?') : tx('Quer pedir outra coisa?', 'Want to order something else?')}</p>
           <button className="lq-btn" type="button" onClick={onNovo}>
-            Fazer novo pedido <Seta />
+            {tx('Fazer novo pedido', 'New order')} <Seta />
           </button>
         </div>
+        <LinkInstagram texto={tx('Gostou? Siga a Ganê', 'Enjoyed it? Follow Ganê')} />
       </main>
     )
   }
@@ -1052,6 +1104,7 @@ function Acompanhar({ id, telefone, fundo, msgPronto, onNovo }: { id: string; te
     <main className={`lq-tela lq-acomp${pronto ? ' is-pronto' : ''}`}>
       <header className="lq-barra lq-barra--centro">
         <Logo tone="dark" className="lq-logo" />
+        <TrocaIdioma className="idioma--pedido idioma--canto" />
       </header>
 
       {p.itens[0]?.visual ? (
@@ -1068,29 +1121,35 @@ function Acompanhar({ id, telefone, fundo, msgPronto, onNovo }: { id: string; te
       )}
 
       <section className="lq-vidro lq-status">
-        <p className="lq-sobre">{pronto ? (p.naMesa ? `A caminho da mesa ${p.mesa}` : 'Pronto para retirar') : `Olá, ${primeiroNome(p.nome)}`}</p>
+        <p className="lq-sobre">
+          {pronto
+            ? p.naMesa
+              ? tx(`A caminho da mesa ${p.mesa}`, `On its way to table ${p.mesa}`)
+              : tx('Pronto para retirar', 'Ready for pickup')
+            : tx(`Olá, ${primeiroNome(p.nome)}`, `Hi, ${primeiroNome(p.nome)}`)}
+        </p>
         <h1 className="lq-titulo">
           {pronto && p.naMesa ? (
             <>
-              Está pronto, <em>já vai até você.</em>
+              {tx('Está pronto,', 'It is ready,')} <em>{tx('já vai até você.', 'coming to you.')}</em>
             </>
           ) : pronto ? (
             <>
-              Pode buscar, <em>está pronto.</em>
+              {tx('Pode buscar,', 'Come get it,')} <em>{tx('está pronto.', 'it is ready.')}</em>
             </>
           ) : etapa === 1 ? (
             <>
-              Preparando <em>com carinho</em>
+              {tx('Preparando', 'Made')} <em>{tx('com carinho', 'with care')}</em>
             </>
           ) : (
             <>
-              Pedido <em>recebido</em>
+              {tx('Pedido', 'Order')} <em>{tx('recebido', 'received')}</em>
             </>
           )}
         </h1>
 
-        <div className="lq-codigo" aria-label={`Código ${p.codigo.split('').join(' ')}`}>
-          <small>Seu código</small>
+        <div className="lq-codigo" aria-label={`${tx('Código', 'Code')} ${p.codigo.split('').join(' ')}`}>
+          <small>{tx('Seu código', 'Your code')}</small>
           <strong>
             {p.codigo.split('').map((l, i) => (
               <span key={i} style={{ animationDelay: `${0.15 + i * 0.1}s` }}>
@@ -1101,8 +1160,8 @@ function Acompanhar({ id, telefone, fundo, msgPronto, onNovo }: { id: string; te
         </div>
 
         <ol className="lq-etapas" style={{ ['--feito' as string]: Math.min(etapa, 2) / 2 }}>
-          {ETAPAS.map((nome, i) => (
-            <li key={nome} className={i < etapa ? 'is-feito' : i === etapa ? 'is-atual' : ''}>
+          {etapas().map((nome, i) => (
+            <li key={i} className={i < etapa ? 'is-feito' : i === etapa ? 'is-atual' : ''}>
               <span className="lq-etapas__ponto">{i < etapa && <Check />}</span>
               {nome}
             </li>
@@ -1110,7 +1169,13 @@ function Acompanhar({ id, telefone, fundo, msgPronto, onNovo }: { id: string; te
         </ol>
 
         <p className="lq-texto lq-destaque">
-          {pronto ? (p.naMesa ? `O garçom leva na mesa ${p.mesa}. Pode ficar à vontade.` : msgPronto) : p.naFrente === 0 ? 'Você é o próximo.' : `${p.naFrente} ${p.naFrente === 1 ? 'pedido' : 'pedidos'} na sua frente.`}
+          {pronto
+            ? p.naMesa
+              ? tx(`O garçom leva na mesa ${p.mesa}. Pode ficar à vontade.`, `A waiter is bringing it to table ${p.mesa}. Just relax.`)
+              : msgPronto
+            : p.naFrente === 0
+              ? tx('Você é o próximo.', 'You are next.')
+              : tx(`${p.naFrente} ${p.naFrente === 1 ? 'pedido' : 'pedidos'} na sua frente.`, `${p.naFrente} ${p.naFrente === 1 ? 'order' : 'orders'} ahead of you.`)}
         </p>
       </section>
 
@@ -1121,15 +1186,15 @@ function Acompanhar({ id, telefone, fundo, msgPronto, onNovo }: { id: string; te
               <IconeWhats />
             </span>
             <h2 id="lq-modal-titulo" className="lq-modal__titulo">
-              Fique de olho no <em>WhatsApp</em>
+              {tx('Fique de olho no', 'Keep an eye on')} <em>WhatsApp</em>
             </h2>
-            <p className="lq-modal__texto">Assim que seu pedido ficar pronto, mandamos uma mensagem para</p>
+            <p className="lq-modal__texto">{tx('Assim que seu pedido ficar pronto, mandamos uma mensagem para', 'As soon as your order is ready, we will send a message to')}</p>
             {telefone && <strong className="lq-modal__tel">{formatarTelefone(telefone)}</strong>}
             <p className="lq-modal__texto">
-              com o código <b>{p.codigo}</b>. Pode curtir a festa.
+              {tx('com o código', 'with the code')} <b>{p.codigo}</b>. {tx('Pode curtir a festa.', 'Enjoy the party.')}
             </p>
             <button type="button" className="lq-btn" onClick={fecharAviso} autoFocus>
-              Ok, entendi
+              {tx('Ok, entendi', 'Got it')}
             </button>
           </div>
         </div>
@@ -1140,32 +1205,37 @@ function Acompanhar({ id, telefone, fundo, msgPronto, onNovo }: { id: string; te
           <li key={i}>
             <span className="lq-resumo__qtd">{l.qtd}×</span>
             <span>
-              <strong>{l.pronto ?? l.nome}</strong>
-              {(l.pronto || l.detalhes.length > 0) && <small>{[l.pronto ? l.nome : '', ...l.detalhes].filter(Boolean).join(' · ')}</small>}
+              <strong>{tc(l.pronto ?? l.nome)}</strong>
+              {(l.pronto || l.detalhes.length > 0) && <small>{[l.pronto ? l.nome : '', ...l.detalhes].filter(Boolean).map(tc).join(' · ')}</small>}
             </span>
           </li>
         ))}
       </ul>
       {/* Pode pedir mais enquanto este é preparado (este continua em "Já pedi, quero acompanhar") */}
       <button type="button" className="lq-mais" onClick={onNovo}>
-        + Fazer outro pedido
+        {tx('+ Fazer outro pedido', '+ Place another order')}
       </button>
       <button type="button" className="lq-link lq-cancelar" onClick={() => setConfirmarCancelar(true)}>
-        Cancelar este pedido
+        {tx('Cancelar este pedido', 'Cancel this order')}
       </button>
+      <LinkInstagram texto={tx('Enquanto espera, conheça a Ganê', 'While you wait, meet Ganê')} />
 
       {confirmarCancelar && (
         <div className="lq-modal" role="dialog" aria-modal="true" aria-labelledby="lq-cancelar-titulo" onClick={() => !cancelando && setConfirmarCancelar(false)}>
           <div className="lq-modal__caixa lq-vidro" onClick={(e) => e.stopPropagation()}>
             <h2 id="lq-cancelar-titulo" className="lq-modal__titulo">
-              Cancelar o pedido <em className="lq-modal__codigo">{p.codigo}</em>?
+              {tx('Cancelar o pedido', 'Cancel order')} <em className="lq-modal__codigo">{p.codigo}</em>?
             </h2>
-            <p className="lq-modal__texto">{p.status === 'novo' ? 'Ele ainda não começou a ser feito.' : 'A equipe já começou a preparar. Tudo bem, a gente avisa no carrinho.'}</p>
+            <p className="lq-modal__texto">
+              {p.status === 'novo'
+                ? tx('Ele ainda não começou a ser feito.', 'We have not started making it yet.')
+                : tx('A equipe já começou a preparar. Tudo bem, a gente avisa no carrinho.', 'Our team already started making it. No problem, we will let them know.')}
+            </p>
             <button type="button" className="lq-btn lq-btn--perigo" disabled={cancelando} onClick={cancelar}>
-              {cancelando ? 'Cancelando…' : 'Sim, cancelar'}
+              {cancelando ? tx('Cancelando…', 'Canceling…') : tx('Sim, cancelar', 'Yes, cancel')}
             </button>
             <button type="button" className="lq-link" disabled={cancelando} onClick={() => setConfirmarCancelar(false)}>
-              Não, manter o pedido
+              {tx('Não, manter o pedido', 'No, keep my order')}
             </button>
           </div>
         </div>

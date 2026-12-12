@@ -72,6 +72,12 @@ async function sb<T>(caminho: string, init: RequestInit = {}): Promise<T> {
  */
 const SOBRA_NUM: Record<Sobra, number> = { cancelou: 1, pendente: 2, sobra: 3, descartado: 4, usado: 5 }
 const NUM_SOBRA = Object.fromEntries(Object.entries(SOBRA_NUM).map(([k, v]) => [v, k])) as Record<number, Sobra>
+/**
+ * O idioma do convidado também vai em "numero", somando 100 quando é inglês (100 = inglês sem cancelamento,
+ * 103 = inglês com sobra...). Assim o aviso do WhatsApp sai no idioma certo, sem migração no banco.
+ */
+const INGLES = 100
+const numeroDe = (p: Pedido) => (p.sobra ? SOBRA_NUM[p.sobra] : 0) + (p.idioma === 'en' ? INGLES : 0) || null
 
 interface Linha {
   id: string
@@ -91,7 +97,7 @@ interface Linha {
 
 const paraLinha = (p: Pedido, ativo: boolean): Linha => ({
   id: p.id,
-  numero: p.sobra ? SOBRA_NUM[p.sobra] : null,
+  numero: numeroDe(p),
   codigo: p.codigo,
   evento: p.evento,
   nome: p.nome,
@@ -117,7 +123,8 @@ const deLinha = (l: Linha): Pedido => ({
   criadoEm: Number(l.criado_em),
   prontoEm: l.pronto_em ? Number(l.pronto_em) : undefined,
   avisadoWhats: l.avisado_whats,
-  ...(l.numero && NUM_SOBRA[l.numero] ? { sobra: NUM_SOBRA[l.numero] } : {}),
+  ...(l.numero && NUM_SOBRA[l.numero % INGLES] ? { sobra: NUM_SOBRA[l.numero % INGLES] } : {}),
+  ...((l.numero ?? 0) >= INGLES ? { idioma: 'en' as const } : {}),
 })
 
 async function lerConfig<T>(chave: string): Promise<T | undefined> {
@@ -152,7 +159,10 @@ const supabaseStore: Store = {
   },
   async atualizar(p, ativo, statusAntes, sobraAntes) {
     let cond = statusAntes ? `&status=eq.${statusAntes}` : ''
-    if (sobraAntes !== undefined) cond += sobraAntes === null ? '&numero=is.null' : `&numero=eq.${SOBRA_NUM[sobraAntes]}`
+    if (sobraAntes !== undefined) {
+      const antes = numeroDe({ ...p, sobra: sobraAntes ?? undefined })
+      cond += antes === null ? '&numero=is.null' : `&numero=eq.${antes}`
+    }
     const r = await sb<{ id: string }[]>(`gane_pedidos?id=eq.${encodeURIComponent(p.id)}${cond}&select=id`, {
       method: 'PATCH',
       headers: { Prefer: 'return=representation' },
