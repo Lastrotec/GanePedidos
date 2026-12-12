@@ -42,13 +42,13 @@ export const site = {
   seo: {
     title: 'Ganê — Experiências gastronômicas para eventos em Salvador | Em breve',
     description:
-      'Carrinhos gastronômicos para eventos em Salvador: aroskas sem álcool, drinks tropicais, fondue, cascatas de chocolate e mais.',
+      'Carrinhos gastronômicos para eventos em Salvador: drinks sem álcool e tropicais, fondue, cascatas de chocolate e mais.',
   },
 
   hero: {
     eyebrow: 'Experiências gastronômicas · Salvador',
     titleLines: ['Momentos que', 'transbordam', 'sabor.'],
-    text: 'Aroskas sem álcool, drinks tropicais, fondue, cascatas de chocolate e muito mais para a sua festa.',
+    text: 'Drinks sem álcool e tropicais, fondue, cascatas de chocolate e muito mais para a sua festa.',
     cta: 'Conheça a Ganê',
     photo: {
       src: '/images/carrinho-1-1400.webp',
@@ -87,9 +87,9 @@ export const site = {
       },
       {
         id: 'drinks',
-        title: 'Aroskas e coquetéis sem álcool',
+        title: 'Drinks sem álcool',
         description: 'Refrescantes, coloridos e tropicais.',
-        photo: { src: '/images/drinks-800.webp', alt: 'Aroskas sem álcool coloridas decoradas com morango, limão e hortelã' },
+        photo: { src: '/images/drinks-800.webp', alt: 'Drinks sem álcool coloridos, decorados com morango, limão e hortelã' },
       },
       {
         id: 'outras',
