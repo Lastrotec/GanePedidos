@@ -389,6 +389,16 @@ const TITULOS: Record<string, [string, string]> = {
   liquido: ['Agora, a', 'base'],
   extra: ['Um toque', 'final?'],
 }
+const TITULOS_GRUPO: Record<string, [string, string]> = {
+  chocolate: ['Escolha o', 'chocolate'],
+  coberturas: ['Quer uma', 'cobertura?'],
+}
+function tituloDoGrupo(g: Grupo): [string, string] {
+  if (TITULOS_GRUPO[g.id]) return TITULOS_GRUPO[g.id]
+  if (g.tipo === 'fruta' && g.max > 1) return ['Escolha as', 'frutas']
+  if (g.tipo === 'extra' && g.min > 0) return [g.titulo, '']
+  return TITULOS[g.tipo] ?? [g.titulo, '']
+}
 const SUB_LIQUIDO: Record<string, string> = {
   agua: 'Leve e natural',
   sprite: 'Com gás, docinha',
@@ -611,7 +621,7 @@ function PassoGrupo({
   onSeguir: () => void
 }) {
   const escolhas = todas[g.id] ?? []
-  const [antes, destaque] = TITULOS[g.tipo] ?? [g.titulo, '']
+  const [antes, destaque] = tituloDoGrupo(g)
   const ajuda = g.min === 0 ? (g.max > 1 ? `Opcional · até ${g.max}` : 'Opcional') : g.max > 1 ? `Escolha até ${g.max}` : 'Toque para escolher'
 
   return (
@@ -685,8 +695,8 @@ function PassoGrupo({
               )
             })}
           </div>
-          <button className="lq-btn" type="button" onClick={onSeguir}>
-            {escolhas.length ? (ultimo ? 'Adicionar ao pedido' : 'Continuar') : 'Sem adicionais'}
+          <button className="lq-btn" type="button" onClick={onSeguir} disabled={escolhas.length < g.min}>
+            {escolhas.length < g.min ? 'Escolha uma opção' : escolhas.length ? (ultimo ? 'Adicionar ao pedido' : 'Continuar') : 'Sem adicionais'}
             <Seta />
           </button>
         </>
