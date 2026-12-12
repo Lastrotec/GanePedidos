@@ -11,7 +11,7 @@ import { site } from './config/site'
 
 function Page() {
   const { introActive } = useMotion()
-  useAwayTitle(site.awayTitles, site.welcomeBackTitle)
+  useAwayTitle(site.awayTitles, site.welcomeBackTitle, 4000)
 
   // Recalcula as posições de scroll quando as fontes carregam e após a intro
   useEffect(() => {

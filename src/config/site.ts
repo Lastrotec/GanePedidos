@@ -42,13 +42,13 @@ export const site = {
   seo: {
     title: 'Ganê — Experiências gastronômicas para eventos em Salvador | Em breve',
     description:
-      'Carrinhos gastronômicos para eventos em Salvador: caipiroskas sem álcool, drinks tropicais, frutas, fondue, cascatas de chocolate e muito mais. A Ganê está chegando.',
+      'Carrinhos gastronômicos para eventos em Salvador: aroskas sem álcool, drinks tropicais, fondue, cascatas de chocolate e mais.',
   },
 
   hero: {
     eyebrow: 'Experiências gastronômicas · Salvador',
     titleLines: ['Momentos que', 'transbordam', 'sabor.'],
-    text: 'Caipiroskas sem álcool, drinks tropicais, frutas, fondue, cascatas de chocolate e muito mais: carrinhos gastronômicos pensados para transformar celebrações em lembranças.',
+    text: 'Aroskas sem álcool, drinks tropicais, fondue, cascatas de chocolate e muito mais para a sua festa.',
     cta: 'Conheça a Ganê',
     photo: {
       src: '/images/carrinho-1-1400.webp',
@@ -82,19 +82,19 @@ export const site = {
       {
         id: 'carrinhos',
         title: 'Carrinhos gastronômicos',
-        description: 'Um carrinho que serve de tudo: doces, drinks, fondue e o que a sua festa pedir, com charme e sabor.',
+        description: 'Serve de tudo: doces, drinks, fondue e mais.',
         photo: { src: '/images/carrinho-2-800.webp', alt: 'Carrinho gastronômico Ganê montado em um jardim' },
       },
       {
         id: 'drinks',
-        title: 'Caipiroskas sem álcool e coquetéis',
-        description: 'Drinks refrescantes, coloridos e com sabores tropicais para brindar a noite toda.',
-        photo: { src: '/images/drinks-800.webp', alt: 'Caipiroskas sem álcool coloridas decoradas com morango, limão e hortelã' },
+        title: 'Aroskas e coquetéis sem álcool',
+        description: 'Refrescantes, coloridos e tropicais.',
+        photo: { src: '/images/drinks-800.webp', alt: 'Aroskas sem álcool coloridas decoradas com morango, limão e hortelã' },
       },
       {
         id: 'outras',
         title: 'Outras delícias',
-        description: 'Fondue, frutas tropicais e novidades no cardápio que vão muito além do chocolate.',
+        description: 'Fondue, frutas e muito além do chocolate.',
         photo: { src: '/images/fondue-800.webp', alt: 'Fondue com morango e pêssego, cercado de potes de frutas' },
       },
     ] as Experience[],
@@ -133,14 +133,8 @@ export const site = {
    * Mensagens que alternam no título da aba quando o visitante sai do site.
    * Ao voltar, aparece `welcomeBackTitle` por um instante e o título normal retorna.
    */
-  awayTitles: [
-    'Volte! 🍓 Você não vai se arrepender',
-    '🍹 Tem caipiroska te esperando…',
-    '🍍 Sabores tropicais te chamando!',
-    '🍫 Muitas delícias por aqui…',
-    'Ei, a festa é aqui! 🎉',
-  ],
-  welcomeBackTitle: 'Que bom que voltou! 😍',
+  awayTitles: ['Volte! 🍓', 'Tem algo te esperando…', 'Você não vai se arrepender 😉'],
+  welcomeBackTitle: 'Oba, voltou! 😍',
 
   comingSoon: {
     titleLines: ['Algo delicioso', 'está chegando.'],
