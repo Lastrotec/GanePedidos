@@ -1,0 +1,664 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Logo } from '../components/Logo'
+import { api, ErroApi } from './api'
+import { gruposAroska, slug, TEMAS, type Efeito, type Evento, type Grupo, type Opcao, type Pedido, type Produto, type Tema, type TipoGrupo } from './cardapio'
+import { EditorCardapio } from './EditorCardapio'
+import { Entrar } from './Garcom'
+
+type Aba = 'eventos' | 'catalogo' | 'relatorios' | 'sistema'
+
+export function Admin() {
+  const [pin, setPin] = useState<string | null>(null)
+  useEffect(() => {
+    document.title = 'Administração · Ganê'
+  }, [])
+  if (!pin) return <Entrar titulo="Administração" onEntrou={setPin} />
+  return <Painel pin={pin} />
+}
+
+function Painel({ pin }: { pin: string }) {
+  const [aba, setAba] = useState<Aba>('eventos')
+  const [eventos, setEventos] = useState<Evento[]>([])
+  const [catalogo, setCatalogo] = useState<Produto[]>([])
+  const [msg, setMsg] = useState('')
+
+  const recarregar = useCallback(async () => {
+    const r = await api.admin(pin)
+    setEventos(r.eventos)
+    setCatalogo(r.catalogo)
+  }, [pin])
+
+  useEffect(() => {
+    void recarregar()
+  }, [recarregar])
+
+  const avisar = useCallback((t: string) => {
+    setMsg(t)
+    window.setTimeout(() => setMsg(''), 3500)
+  }, [])
+  const falha = useCallback((e: unknown) => avisar(e instanceof ErroApi ? e.message : 'Algo deu errado.'), [avisar])
+
+  return (
+    <div className="gc gc-admin">
+      <header className="gc-topo">
+        <Logo tone="dark" className="gc-logo" />
+        <span className="gc-evento gc-evento--fixo">Administração</span>
+        <a className="gc-mini" href="/garcom">
+          Painel do garçom
+        </a>
+      </header>
+      <nav className="gc-abas">
+        {(
+          [
+            ['eventos', 'Eventos'],
+            ['catalogo', 'Catálogo'],
+            ['relatorios', 'Relatórios'],
+            ['sistema', 'Sistema'],
+          ] as [Aba, string][]
+        ).map(([id, nome]) => (
+          <button key={id} type="button" className={aba === id ? 'is-on' : ''} onClick={() => setAba(id)}>
+            {nome}
+          </button>
+        ))}
+      </nav>
+      {msg && <div className="gc-faixa gc-faixa--msg">{msg}</div>}
+
+      {aba === 'eventos' && <Eventos pin={pin} eventos={eventos} catalogo={catalogo} setEventos={setEventos} avisar={avisar} falha={falha} />}
+      {aba === 'catalogo' && <Catalogo pin={pin} catalogo={catalogo} setCatalogo={setCatalogo} avisar={avisar} falha={falha} />}
+      {aba === 'relatorios' && <Relatorios pin={pin} eventos={eventos} falha={falha} />}
+      {aba === 'sistema' && <Sistema pin={pin} eventos={eventos} avisar={avisar} falha={falha} />}
+    </div>
+  )
+}
+
+interface Comum {
+  pin: string
+  avisar: (t: string) => void
+  falha: (e: unknown) => void
+}
+
+/* -------------------------------- Eventos -------------------------------- */
+
+function Eventos({ pin, eventos, catalogo, setEventos, avisar, falha }: Comum & { eventos: Evento[]; catalogo: Produto[]; setEventos: (e: Evento[]) => void }) {
+  const [novo, setNovo] = useState({ nome: '', data: '', tema: 'refresh' as Tema })
+  const [aberto, setAberto] = useState<string | null>(null)
+
+  const salvar = async (ev: Partial<Evento>) => {
+    try {
+      const r = await api.salvarEvento(pin, ev)
+      setEventos(r.eventos)
+      return true
+    } catch (e) {
+      falha(e)
+      return false
+    }
+  }
+
+  return (
+    <main className="gc-pagina">
+      <form
+        className="gc-bloco gc-novo-evento"
+        onSubmit={async (e) => {
+          e.preventDefault()
+          if (await salvar({ nome: novo.nome, data: novo.data || undefined, tema: novo.tema })) {
+            setNovo({ nome: '', data: '', tema: novo.tema })
+            avisar('Evento criado.')
+          }
+        }}
+      >
+        <h2>Novo evento</h2>
+        <div className="gc-linha">
+          <input required placeholder="Nome do evento (ex.: Casamento Ana e João)" value={novo.nome} onChange={(e) => setNovo({ ...novo, nome: e.target.value })} />
+          <input type="date" value={novo.data} onChange={(e) => setNovo({ ...novo, data: e.target.value })} aria-label="Data" />
+        </div>
+        <Temas valor={novo.tema} onChange={(tema) => setNovo({ ...novo, tema })} />
+        <button className="gc-btn gc-btn--acento" type="submit">
+          Criar evento
+        </button>
+      </form>
+
+      {eventos.map((ev) => {
+        const link = `${location.origin}/pedido?e=${ev.id}`
+        return (
+          <section key={ev.id} className={`gc-bloco gc-ev${ev.ativo ? '' : ' is-off'} gc-ev--${ev.tema}`}>
+            <div className="gc-ev__cab">
+              <div>
+                <strong>{ev.nome}</strong>
+                <small>
+                  {ev.data ? new Date(ev.data + 'T12:00').toLocaleDateString('pt-BR') + ' · ' : ''}
+                  {TEMAS.find((t) => t.id === ev.tema)?.nome} · {ev.ativo ? (ev.pausado ? 'pausado' : 'recebendo pedidos') : 'desativado'}
+                </small>
+              </div>
+              <button type="button" className={`gc-switch${ev.ativo ? ' is-on' : ''}`} aria-label={ev.ativo ? 'Desativar' : 'Ativar'} onClick={() => salvar({ ...ev, ativo: !ev.ativo })} />
+            </div>
+            <div className="gc-ev__acoes">
+              <a className="gc-mini" href={`/qrcodes?e=${ev.id}`} target="_blank" rel="noreferrer">
+                QR Codes
+              </a>
+              <a className="gc-mini" href={`/garcom?e=${ev.id}`}>
+                Abrir painel
+              </a>
+              <button type="button" className="gc-mini" onClick={() => navigator.clipboard?.writeText(link).then(() => avisar('Link copiado.'))}>
+                Copiar link
+              </button>
+              <button type="button" className="gc-mini" onClick={() => setAberto(aberto === ev.id ? null : ev.id)}>
+                {aberto === ev.id ? 'Fechar' : 'Editar e cardápio'}
+              </button>
+            </div>
+            {aberto === ev.id && (
+              <EditarEvento
+                ev={ev}
+                catalogo={catalogo}
+                onSalvar={async (d) => {
+                  if (await salvar(d)) avisar('Evento salvo.')
+                }}
+                onCardapio={async (desligados) => {
+                  const r = await api.fila_(pin, { e: ev.id, desligados })
+                  setEventos(eventos.map((x) => (x.id === ev.id ? r.evento : x)))
+                }}
+                onExcluir={
+                  ev.id === 'padrao'
+                    ? undefined
+                    : async () => {
+                        if (!confirm(`Excluir o evento "${ev.nome}"? Os pedidos dele continuam no relatório até você apagar.`)) return
+                        try {
+                          setEventos((await api.excluirEvento(pin, ev.id)).eventos)
+                          avisar('Evento excluído.')
+                        } catch (e) {
+                          falha(e)
+                        }
+                      }
+                }
+              />
+            )}
+          </section>
+        )
+      })}
+    </main>
+  )
+}
+
+function Temas({ valor, onChange }: { valor: Tema; onChange: (t: Tema) => void }) {
+  return (
+    <div className="gc-temas">
+      {TEMAS.map((t) => (
+        <button key={t.id} type="button" className={`gc-tema gc-tema--${t.id}${valor === t.id ? ' is-on' : ''}`} onClick={() => onChange(t.id)}>
+          <strong>{t.nome}</strong>
+          <span>{t.descricao}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function EditarEvento({
+  ev,
+  catalogo,
+  onSalvar,
+  onCardapio,
+  onExcluir,
+}: {
+  ev: Evento
+  catalogo: Produto[]
+  onSalvar: (e: Partial<Evento>) => Promise<void>
+  onCardapio: (d: string[]) => Promise<void>
+  onExcluir?: () => void
+}) {
+  const [f, setF] = useState({ nome: ev.nome, data: ev.data ?? '', tema: ev.tema })
+  return (
+    <div className="gc-ev__editar">
+      <div className="gc-linha">
+        <input value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} aria-label="Nome" />
+        <input type="date" value={f.data} onChange={(e) => setF({ ...f, data: e.target.value })} aria-label="Data" />
+      </div>
+      <Temas valor={f.tema} onChange={(tema) => setF({ ...f, tema })} />
+      <div className="gc-linha">
+        <button type="button" className="gc-btn gc-btn--acento" onClick={() => onSalvar({ id: ev.id, ativo: ev.ativo, nome: f.nome, data: f.data || undefined, tema: f.tema })}>
+          Salvar evento
+        </button>
+        {onExcluir && (
+          <button type="button" className="gc-btn gc-btn--perigo" onClick={onExcluir}>
+            Excluir
+          </button>
+        )}
+      </div>
+      <h3 className="gc-sub">Cardápio deste evento</h3>
+      <EditorCardapio catalogo={catalogo} desligados={ev.desligados} onSalvar={onCardapio} />
+    </div>
+  )
+}
+
+/* -------------------------------- Catálogo ------------------------------- */
+
+const EFEITOS: { id: Efeito | ''; nome: string }[] = [
+  { id: '', nome: 'Sem animação' },
+  { id: 'calda', nome: 'Calda escorrendo' },
+  { id: 'po', nome: 'Pó caindo' },
+  { id: 'folha', nome: 'Folhinhas' },
+  { id: 'pedaco', nome: 'Pedacinhos' },
+]
+const TIPOS: { id: TipoGrupo; nome: string }[] = [
+  { id: 'fruta', nome: 'Fruta' },
+  { id: 'liquido', nome: 'Líquido' },
+  { id: 'extra', nome: 'Adicionais' },
+]
+
+/** Reduz a imagem no navegador (até 800 px, WebP com transparência) antes de enviar. */
+async function prepararImagem(arquivo: File): Promise<Blob> {
+  const bmp = await createImageBitmap(arquivo)
+  const escala = Math.min(1, 800 / Math.max(bmp.width, bmp.height))
+  const c = document.createElement('canvas')
+  c.width = Math.round(bmp.width * escala)
+  c.height = Math.round(bmp.height * escala)
+  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height)
+  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/webp', 0.86))
+  if (blob && blob.type === 'image/webp') return blob
+  return new Promise<Blob>((r, x) => c.toBlob((b) => (b ? r(b) : x(new Error('imagem'))), 'image/png'))
+}
+
+function Imagem({ pin, src, onChange, falha }: { pin: string; src?: string; onChange: (url: string) => void; falha: (e: unknown) => void }) {
+  const [enviando, setEnviando] = useState(false)
+  return (
+    <label className={`gc-img${enviando ? ' is-enviando' : ''}`} title="Trocar imagem (PNG sem fundo fica melhor)">
+      {src ? <img src={src} alt="" /> : <span>+ PNG</span>}
+      <input
+        type="file"
+        accept="image/png,image/webp,image/jpeg"
+        hidden
+        onChange={async (e) => {
+          const arq = e.target.files?.[0]
+          e.target.value = ''
+          if (!arq) return
+          setEnviando(true)
+          try {
+            const { url } = await api.upload(pin, await prepararImagem(arq))
+            onChange(url)
+          } catch (err) {
+            falha(err)
+          } finally {
+            setEnviando(false)
+          }
+        }}
+      />
+    </label>
+  )
+}
+
+const idUnico = (base: string, usados: string[]) => {
+  const b = slug(base) || 'item'
+  let id = b
+  for (let n = 2; usados.includes(id); n++) id = `${b}-${n}`
+  return id
+}
+
+function Catalogo({ pin, catalogo, setCatalogo, avisar, falha }: Comum & { catalogo: Produto[]; setCatalogo: (c: Produto[]) => void }) {
+  const [rascunho, setRascunho] = useState<Produto[]>(catalogo)
+  const [alterado, setAlterado] = useState(false)
+  const [aberto, setAberto] = useState<string | null>(catalogo[0]?.id ?? null)
+
+  useEffect(() => {
+    setRascunho(catalogo)
+    setAlterado(false)
+  }, [catalogo])
+
+  const mudar = (fn: (c: Produto[]) => Produto[]) => {
+    setRascunho((c) => fn(structuredClone(c)))
+    setAlterado(true)
+  }
+  const mudarProduto = (pid: string, fn: (p: Produto) => void) =>
+    mudar((c) => {
+      const p = c.find((x) => x.id === pid)
+      if (p) fn(p)
+      return c
+    })
+
+  const novoProduto = (montavel: boolean) => {
+    const nome = prompt(montavel ? 'Nome do produto montável (ex.: Aroska de frutas vermelhas)' : 'Nome do produto (ex.: Cascata de chocolate)')
+    if (!nome?.trim()) return
+    const id = idUnico(nome, rascunho.map((p) => p.id))
+    mudar((c) => [...c, { id, nome: nome.trim(), descricao: '', img: '/frutas/morango.png', grupos: montavel ? gruposAroska() : [] }])
+    setAberto(id)
+  }
+
+  const salvar = async () => {
+    try {
+      const r = await api.salvarCatalogo(pin, rascunho)
+      setCatalogo(r.catalogo)
+      avisar('Catálogo salvo.')
+    } catch (e) {
+      falha(e)
+    }
+  }
+
+  return (
+    <main className="gc-pagina">
+      <p className="gc-editor__ajuda">Aqui fica tudo o que a Ganê sabe servir. Em cada evento você escolhe o que estará disponível.</p>
+      {rascunho.map((p, pi) => (
+        <section key={p.id} className="gc-bloco gc-prod">
+          <div className="gc-prod__cab">
+            <Imagem pin={pin} src={p.img} falha={falha} onChange={(url) => mudarProduto(p.id, (x) => (x.img = url))} />
+            <div className="gc-prod__campos">
+              <input value={p.nome} onChange={(e) => mudarProduto(p.id, (x) => (x.nome = e.target.value))} aria-label="Nome do produto" />
+              <input value={p.descricao} placeholder="Descrição curta" onChange={(e) => mudarProduto(p.id, (x) => (x.descricao = e.target.value))} aria-label="Descrição" />
+            </div>
+            <button type="button" className="gc-mini" onClick={() => setAberto(aberto === p.id ? null : p.id)}>
+              {aberto === p.id ? 'Fechar' : `${p.grupos.length ? 'Opções' : 'Simples'}`}
+            </button>
+          </div>
+          {aberto === p.id && (
+            <div className="gc-prod__corpo">
+              {p.grupos.map((g, gi) => (
+                <GrupoEditor
+                  key={g.id}
+                  pin={pin}
+                  g={g}
+                  falha={falha}
+                  onChange={(fn) => mudarProduto(p.id, (x) => fn(x.grupos[gi]))}
+                  onRemover={() => confirm(`Remover o grupo "${g.titulo}"?`) && mudarProduto(p.id, (x) => x.grupos.splice(gi, 1))}
+                />
+              ))}
+              <div className="gc-linha">
+                <button
+                  type="button"
+                  className="gc-mini"
+                  onClick={() =>
+                    mudarProduto(p.id, (x) => {
+                      const id = idUnico('grupo', x.grupos.map((y) => y.id))
+                      x.grupos.push({ id, tipo: 'extra', titulo: 'Adicionais', ajuda: 'Opcional', min: 0, max: 1, opcoes: [] })
+                    })
+                  }
+                >
+                  + Grupo de opções
+                </button>
+                <button
+                  type="button"
+                  className="gc-mini gc-mini--perigo"
+                  onClick={() => confirm(`Remover "${p.nome}" do catálogo?`) && mudar((c) => c.filter((_, i) => i !== pi))}
+                >
+                  Remover produto
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      ))}
+      <div className="gc-linha">
+        <button type="button" className="gc-btn" onClick={() => novoProduto(true)}>
+          + Produto montável
+        </button>
+        <button type="button" className="gc-btn" onClick={() => novoProduto(false)}>
+          + Produto simples
+        </button>
+      </div>
+      <div className="gc-editor__salvar">
+        <button type="button" className="gc-btn gc-btn--acento" disabled={!alterado} onClick={salvar}>
+          {alterado ? 'Salvar catálogo' : 'Tudo salvo'}
+        </button>
+      </div>
+    </main>
+  )
+}
+
+function GrupoEditor({
+  pin,
+  g,
+  onChange,
+  onRemover,
+  falha,
+}: {
+  pin: string
+  g: Grupo
+  onChange: (fn: (g: Grupo) => void) => void
+  onRemover: () => void
+  falha: (e: unknown) => void
+}) {
+  const mudarOp = (oi: number, fn: (o: Opcao) => void) => onChange((x) => fn(x.opcoes[oi]))
+  return (
+    <div className="gc-grupo">
+      <div className="gc-grupo__cab">
+        <input value={g.titulo} onChange={(e) => onChange((x) => (x.titulo = e.target.value))} aria-label="Título do grupo" />
+        <select value={g.tipo} onChange={(e) => onChange((x) => (x.tipo = e.target.value as TipoGrupo))} aria-label="Tipo">
+          {TIPOS.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.nome}
+            </option>
+          ))}
+        </select>
+        <label>
+          mín
+          <input type="number" min={0} max={5} value={g.min} onChange={(e) => onChange((x) => (x.min = Number(e.target.value)))} />
+        </label>
+        <label>
+          máx
+          <input type="number" min={1} max={5} value={g.max} onChange={(e) => onChange((x) => (x.max = Number(e.target.value)))} />
+        </label>
+        <button type="button" className="gc-mini gc-mini--perigo" onClick={onRemover}>
+          Remover grupo
+        </button>
+      </div>
+      <div className="gc-ops">
+        {g.opcoes.map((o, oi) => (
+          <div key={o.id} className="gc-op">
+            <Imagem pin={pin} src={o.img} falha={falha} onChange={(url) => mudarOp(oi, (x) => (x.img = url))} />
+            <input value={o.nome} onChange={(e) => mudarOp(oi, (x) => (x.nome = e.target.value))} aria-label="Nome" />
+            <input type="color" value={o.cor ?? '#ffb627'} onChange={(e) => mudarOp(oi, (x) => (x.cor = e.target.value))} aria-label="Cor na animação" title="Cor na animação" />
+            {g.tipo === 'liquido' && (
+              <label className="gc-check">
+                <input type="checkbox" checked={!!o.gas} onChange={(e) => mudarOp(oi, (x) => (x.gas = e.target.checked || undefined))} />
+                gás
+              </label>
+            )}
+            {g.tipo === 'extra' && (
+              <select value={o.efeito ?? ''} onChange={(e) => mudarOp(oi, (x) => (x.efeito = (e.target.value || undefined) as Efeito | undefined))} aria-label="Animação">
+                {EFEITOS.map((ef) => (
+                  <option key={ef.id} value={ef.id}>
+                    {ef.nome}
+                  </option>
+                ))}
+              </select>
+            )}
+            <button type="button" className="gc-x" aria-label={`Remover ${o.nome}`} onClick={() => onChange((x) => x.opcoes.splice(oi, 1))}>
+              ×
+            </button>
+          </div>
+        ))}
+        <button
+          type="button"
+          className="gc-mini"
+          onClick={() => {
+            const nome = prompt('Nome da opção')
+            if (!nome?.trim()) return
+            onChange((x) => x.opcoes.push({ id: idUnico(nome, x.opcoes.map((y) => y.id)), nome: nome.trim(), cor: '#ffb627' }))
+          }}
+        >
+          + Opção
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/* ------------------------------- Relatórios ------------------------------ */
+
+const STATUS_NOME: Record<string, string> = { novo: 'Em preparo', pronto: 'Pronto', entregue: 'Entregue', cancelado: 'Cancelado' }
+
+function baixarPlanilha(nome: string, linhas: (string | number)[][]) {
+  const cel = (v: string | number) => {
+    const s = String(v)
+    return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  }
+  const csv = '﻿' + linhas.map((l) => l.map(cel).join(';')).join('\r\n')
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+  a.download = nome
+  a.click()
+  URL.revokeObjectURL(a.href)
+}
+
+function Relatorios({ pin, eventos, falha }: { pin: string; eventos: Evento[]; falha: (e: unknown) => void }) {
+  const [eid, setEid] = useState(eventos[0]?.id ?? '')
+  const [pedidos, setPedidos] = useState<Pedido[] | null>(null)
+
+  useEffect(() => {
+    if (!eid) return
+    setPedidos(null)
+    api
+      .relatorio(pin, eid)
+      .then((r) => setPedidos(r.pedidos))
+      .catch(falha)
+  }, [pin, eid, falha])
+
+  const ev = eventos.find((e) => e.id === eid)
+  const stats = useMemo(() => {
+    if (!pedidos) return null
+    const validos = pedidos.filter((p) => p.status !== 'cancelado')
+    const itens = validos.reduce((s, p) => s + p.itens.reduce((t, l) => t + l.qtd, 0), 0)
+    const espera = validos.filter((p) => p.prontoEm).map((p) => (p.prontoEm! - p.criadoEm) / 60000)
+    const media = espera.length ? espera.reduce((a, b) => a + b, 0) / espera.length : 0
+    const ranking = new Map<string, number>()
+    for (const p of validos) for (const l of p.itens) for (const d of [l.nome, ...l.detalhes]) ranking.set(d, (ranking.get(d) ?? 0) + l.qtd)
+    const top = [...ranking.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10)
+    const maxTop = top[0]?.[1] ?? 1
+    return { total: validos.length, cancelados: pedidos.length - validos.length, itens, media, top, maxTop }
+  }, [pedidos])
+
+  const exportar = () => {
+    if (!pedidos || !ev) return
+    const hora = (t?: number) => (t ? new Date(t).toLocaleString('pt-BR') : '')
+    const linhas: (string | number)[][] = [['Código', 'Nome', 'WhatsApp', 'Mesa', 'Status', 'Pedido em', 'Pronto em', 'Espera (min)', 'Qtd', 'Produto', 'Escolhas']]
+    for (const p of pedidos)
+      for (const l of p.itens)
+        linhas.push([
+          p.codigo,
+          p.nome,
+          p.telefone,
+          p.mesa,
+          STATUS_NOME[p.status] ?? p.status,
+          hora(p.criadoEm),
+          hora(p.prontoEm),
+          p.prontoEm ? Math.round((p.prontoEm - p.criadoEm) / 6000) / 10 : '',
+          l.qtd,
+          l.nome,
+          l.detalhes.join(', '),
+        ])
+    baixarPlanilha(`gane-${ev.id}-${new Date().toISOString().slice(0, 10)}.csv`, linhas)
+  }
+
+  return (
+    <main className="gc-pagina">
+      <div className="gc-linha">
+        <select className="gc-evento" value={eid} onChange={(e) => setEid(e.target.value)} aria-label="Evento">
+          {eventos.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.nome}
+            </option>
+          ))}
+        </select>
+        <button type="button" className="gc-btn gc-btn--acento" disabled={!pedidos?.length} onClick={exportar}>
+          Baixar planilha (Excel)
+        </button>
+      </div>
+      {!stats ? (
+        <p className="gc-vazio">Carregando…</p>
+      ) : (
+        <>
+          <div className="gc-stats">
+            <div>
+              <b>{stats.total}</b>
+              <span>pedidos</span>
+            </div>
+            <div>
+              <b>{stats.itens}</b>
+              <span>itens servidos</span>
+            </div>
+            <div>
+              <b>{stats.media ? stats.media.toFixed(1) : '–'}</b>
+              <span>min de espera média</span>
+            </div>
+            <div>
+              <b>{stats.cancelados}</b>
+              <span>cancelados</span>
+            </div>
+          </div>
+          {stats.top.length > 0 && (
+            <section className="gc-bloco">
+              <h2>Mais pedidos</h2>
+              <ul className="gc-ranking">
+                {stats.top.map(([nome, n]) => (
+                  <li key={nome}>
+                    <span>{nome.replace(/^\+ /, '')}</span>
+                    <i style={{ width: `${(n / stats.maxTop) * 100}%` }} />
+                    <b>{n}</b>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
+      )}
+    </main>
+  )
+}
+
+/* -------------------------------- Sistema -------------------------------- */
+
+function Sistema({ pin, eventos, avisar, falha }: Comum & { eventos: Evento[] }) {
+  const [eid, setEid] = useState('')
+  const [frase, setFrase] = useState('')
+  return (
+    <main className="gc-pagina">
+      <section className="gc-bloco">
+        <h2>Apagar pedidos de eventos antigos</h2>
+        <p className="gc-editor__ajuda">Remove do banco os pedidos já encerrados (entregues, cancelados ou de filas encerradas). Pedidos em andamento não são tocados. Baixe a planilha antes, se quiser guardar.</p>
+        <div className="gc-linha">
+          <select className="gc-evento" value={eid} onChange={(e) => setEid(e.target.value)} aria-label="Evento">
+            <option value="">Todos os eventos</option>
+            {eventos.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.nome}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="gc-btn"
+            onClick={async () => {
+              if (!confirm('Apagar os pedidos encerrados? Isso não pode ser desfeito.')) return
+              try {
+                await api.apagarEncerrados(pin, eid || undefined)
+                avisar('Pedidos encerrados apagados.')
+              } catch (e) {
+                falha(e)
+              }
+            }}
+          >
+            Apagar encerrados
+          </button>
+        </div>
+      </section>
+      <section className="gc-bloco gc-bloco--perigo">
+        <h2>Resetar banco de pedidos</h2>
+        <p className="gc-editor__ajuda">Apaga TODOS os pedidos, inclusive os em andamento. Eventos e catálogo continuam. Digite APAGAR para confirmar.</p>
+        <div className="gc-linha">
+          <input value={frase} onChange={(e) => setFrase(e.target.value)} placeholder="APAGAR" aria-label="Confirmação" />
+          <button
+            type="button"
+            className="gc-btn gc-btn--perigo"
+            disabled={frase !== 'APAGAR'}
+            onClick={async () => {
+              try {
+                await api.apagarTudo(pin)
+                setFrase('')
+                avisar('Banco de pedidos zerado.')
+              } catch (e) {
+                falha(e)
+              }
+            }}
+          >
+            Resetar tudo
+          </button>
+        </div>
+      </section>
+    </main>
+  )
+}

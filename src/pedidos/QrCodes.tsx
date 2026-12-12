@@ -5,6 +5,7 @@ import { Logo } from '../components/Logo'
 /** Página para gerar e imprimir os QR Codes das mesas. */
 export function QrCodes() {
   const [qtd, setQtd] = useState(10)
+  const evento = new URLSearchParams(location.search).get('e')
   const [codigos, setCodigos] = useState<{ mesa: number; url: string; img: string }[]>([])
 
   useEffect(() => {
@@ -16,7 +17,7 @@ export function QrCodes() {
     const n = Math.min(Math.max(qtd, 1), 200)
     Promise.all(
       Array.from({ length: n }, async (_, i) => {
-        const url = `${location.origin}/pedido?mesa=${i + 1}`
+        const url = `${location.origin}/pedido?${evento ? `e=${encodeURIComponent(evento)}&` : ''}mesa=${i + 1}`
         const img = await QRCode.toDataURL(url, { width: 480, margin: 1, color: { dark: '#24140c', light: '#ffffff' } })
         return { mesa: i + 1, url, img }
       }),
@@ -24,7 +25,7 @@ export function QrCodes() {
     return () => {
       vivo = false
     }
-  }, [qtd])
+  }, [qtd, evento])
 
   return (
     <div className="pd pd-qr">

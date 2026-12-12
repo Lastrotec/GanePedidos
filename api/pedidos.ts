@@ -1,13 +1,25 @@
 /**
  * /api/pedidos
- *   POST              convidado cria um pedido           { nome, mesa, itens }
+ *   POST              convidado cria um pedido       { e, nome, telefone, mesa, itens }
  *   GET  ?id=...      convidado acompanha o pedido
- *   GET               garçom lista a fila (PIN)
- *   PATCH ?id=...     garçom muda o status (PIN)        { status }
+ *   GET  ?tel=&e=     convidado reencontra os pedidos em aberto pelo WhatsApp
+ *   GET  ?e=...       garçom lista a fila do evento (PIN)
+ *   PATCH ?id=...     garçom muda o status (PIN)    { status } ou { avisadoWhats: true }
  */
-import { cardapio, validarItens, type Pedido, type StatusPedido, type StatusPublico } from '../src/pedidos/cardapio.js'
+import {
+  cardapioAtivo,
+  gerarCodigo,
+  limites,
+  limparTelefone,
+  telefoneValido,
+  validarItens,
+  type Pedido,
+  type StatusPedido,
+  type StatusPublico,
+} from '../src/pedidos/cardapio.js'
 import { erro, garcomAutorizado, json, semBanco } from './_lib/http.js'
-import { store } from './_lib/store.js'
+import { acharEvento, store } from './_lib/store.js'
+import { avisarPronto, whatsAutomatico } from './_lib/whatsapp.js'
 
 const limpar = (v: unknown, max: number) =>
   String(v ?? '')
@@ -33,50 +45,80 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   const nome = limpar(corpo.nome, 30)
+  const telefone = limparTelefone(corpo.telefone)
   const mesa = limpar(corpo.mesa, 12)
   if (!nome) return erro('Informe seu nome.')
-  const [pausado, ativos, desligados] = await Promise.all([store.pausado(), store.ativos(), store.desligados()])
-  const itens = validarItens(corpo.itens, desligados)
-  if (typeof itens === 'string') return erro(itens)
+  if (!telefoneValido(telefone)) return erro('Confira seu WhatsApp com DDD.')
 
+  const ev = await acharEvento(typeof corpo.e === 'string' ? corpo.e : null)
+  if (!ev || !ev.ativo) return erro('Este evento não está recebendo pedidos.', 409)
+  const [catalogo, ativos] = await Promise.all([store.catalogo(), store.ativos(ev.id)])
   const emPreparo = ativos.filter((p) => p.status === 'novo').length
-  if (pausado || emPreparo >= cardapio.maxPedidosAbertos) {
+  if (ev.pausado || emPreparo >= limites.maxPedidosAbertos) {
     return erro('Estamos com muitos pedidos agora. Tente de novo em alguns minutos.', 409)
   }
+  const itens = validarItens(corpo.itens, cardapioAtivo(catalogo, ev.desligados))
+  if (typeof itens === 'string') return erro(itens)
 
   const pedido: Pedido = {
     id: novoId(),
-    numero: await store.proximoNumero(),
+    codigo: '',
+    evento: ev.id,
     nome,
+    telefone,
     mesa,
     itens,
     status: 'novo',
     criadoEm: Date.now(),
   }
-  await store.salvar(pedido, true)
-  return json({ id: pedido.id, numero: pedido.numero }, 201)
+  for (let tentativa = 0; tentativa < 8; tentativa++) {
+    pedido.codigo = gerarCodigo()
+    if (await store.inserir(pedido)) return json({ id: pedido.id, codigo: pedido.codigo }, 201)
+  }
+  return erro('Não consegui gerar o código. Tente de novo.', 500)
 }
 
 export async function GET(req: Request): Promise<Response> {
   const bloqueio = semBanco()
   if (bloqueio) return bloqueio
-  const id = new URL(req.url).searchParams.get('id')
+  const url = new URL(req.url)
+  const id = url.searchParams.get('id')
 
   if (id) {
     const p = await store.buscar(id)
     if (!p) return erro('Pedido não encontrado.', 404)
     let naFrente = 0
     if (p.status === 'novo') {
-      const ativos = await store.ativos()
-      naFrente = ativos.filter((a) => a.status === 'novo' && a.numero < p.numero).length
+      const ativos = await store.ativos(p.evento)
+      naFrente = ativos.filter((a) => a.status === 'novo' && a.criadoEm < p.criadoEm).length
     }
-    const publico: StatusPublico = { numero: p.numero, nome: p.nome, status: p.status, itens: p.itens, naFrente }
+    const publico: StatusPublico = {
+      codigo: p.codigo,
+      nome: p.nome,
+      status: p.status,
+      itens: p.itens,
+      naFrente,
+      avisoWhats: Boolean(p.telefone),
+    }
     return json(publico)
   }
 
+  // Convidado que fechou a página: acha os pedidos em aberto pelo WhatsApp.
+  const tel = url.searchParams.get('tel')
+  if (tel !== null) {
+    const t = limparTelefone(tel)
+    if (!telefoneValido(t)) return erro('Confira seu WhatsApp com DDD.')
+    const ev = await acharEvento(url.searchParams.get('e'))
+    if (!ev) return json({ pedidos: [] })
+    const meus = (await store.ativos(ev.id)).filter((p) => p.telefone === t)
+    return json({ pedidos: meus.map((p) => ({ id: p.id, codigo: p.codigo, status: p.status })) })
+  }
+
   if (!garcomAutorizado(req)) return erro('PIN inválido.', 401)
-  const [pedidos, pausado] = await Promise.all([store.ativos(), store.pausado()])
-  return json({ pedidos, pausado })
+  const ev = await acharEvento(url.searchParams.get('e'))
+  if (!ev) return erro('Evento não encontrado.', 404)
+  const pedidos = await store.ativos(ev.id)
+  return json({ pedidos, evento: ev, whatsAutomatico })
 }
 
 const PROXIMO: Record<StatusPedido, StatusPedido[]> = {
@@ -95,16 +137,25 @@ export async function PATCH(req: Request): Promise<Response> {
   const p = id ? await store.buscar(id) : null
   if (!p) return erro('Pedido não encontrado.', 404)
 
-  let status: StatusPedido
+  let corpo: { status?: StatusPedido; avisadoWhats?: boolean }
   try {
-    status = ((await req.json()) as { status: StatusPedido }).status
+    corpo = (await req.json()) as typeof corpo
   } catch {
-    return erro('Status inválido.')
+    return erro('Pedido inválido.')
   }
-  if (!PROXIMO[p.status].includes(status)) return erro('Mudança de status não permitida.')
 
-  p.status = status
-  if (status === 'pronto') p.prontoEm = Date.now()
-  await store.salvar(p, status === 'novo' || status === 'pronto')
+  if (corpo.avisadoWhats) {
+    p.avisadoWhats = true
+  } else if (corpo.status) {
+    if (!PROXIMO[p.status].includes(corpo.status)) return erro('Mudança de status não permitida.')
+    p.status = corpo.status
+    if (corpo.status === 'pronto') {
+      p.prontoEm = Date.now()
+      if (!p.avisadoWhats) p.avisadoWhats = await avisarPronto(p)
+    }
+  } else {
+    return erro('Nada para mudar.')
+  }
+  await store.atualizar(p, p.status === 'novo' || p.status === 'pronto')
   return json(p)
 }

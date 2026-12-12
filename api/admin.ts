@@ -1,0 +1,87 @@
+/**
+ * /api/admin (PIN)
+ *   GET                                   catálogo e eventos
+ *   POST { acao: 'catalogo', catalogo }   salva o catálogo inteiro
+ *   POST { acao: 'evento', evento }       cria/edita um evento { id?, nome, data?, ativo? }
+ *   POST { acao: 'excluirEvento', id }
+ *   POST { acao: 'apagarEncerrados', id? }  apaga pedidos já encerrados (de um evento ou de todos)
+ *   POST { acao: 'apagarTudo', confirmar: 'APAGAR' }  zera todos os pedidos
+ *   GET  ?relatorio=<evento>              todos os pedidos do evento, para a planilha
+ */
+import { EVENTO_PADRAO, novoEvento, slug, TEMAS, validarCatalogo, type Evento, type Tema } from '../src/pedidos/cardapio.js'
+import { erro, garcomAutorizado, json, semBanco } from './_lib/http.js'
+import { store } from './_lib/store.js'
+
+export async function GET(req: Request): Promise<Response> {
+  const bloqueio = semBanco()
+  if (bloqueio) return bloqueio
+  if (!garcomAutorizado(req)) return erro('PIN inválido.', 401)
+  const rel = new URL(req.url).searchParams.get('relatorio')
+  if (rel) return json({ pedidos: await store.historico(rel) })
+  const [catalogo, eventos] = await Promise.all([store.catalogo(), store.eventos()])
+  return json({ catalogo, eventos })
+}
+
+export async function POST(req: Request): Promise<Response> {
+  const bloqueio = semBanco()
+  if (bloqueio) return bloqueio
+  if (!garcomAutorizado(req)) return erro('PIN inválido.', 401)
+
+  let corpo: { acao?: string; catalogo?: unknown; evento?: Partial<Evento>; id?: string; confirmar?: string }
+  try {
+    corpo = (await req.json()) as typeof corpo
+  } catch {
+    return erro('Pedido inválido.')
+  }
+
+  if (corpo.acao === 'catalogo') {
+    const c = validarCatalogo(corpo.catalogo)
+    if (typeof c === 'string') return erro(c)
+    if (!c.length) return erro('O catálogo precisa de pelo menos um produto.')
+    await store.setCatalogo(c)
+    return json({ catalogo: c })
+  }
+
+  const [eventos, catalogo] = await Promise.all([store.eventos(), store.catalogo()])
+
+  if (corpo.acao === 'evento' && corpo.evento) {
+    const nome = String(corpo.evento.nome ?? '').trim().slice(0, 60)
+    if (!nome) return erro('Dê um nome ao evento.')
+    const data = /^\d{4}-\d{2}-\d{2}$/.test(String(corpo.evento.data ?? '')) ? String(corpo.evento.data) : undefined
+    const tema: Tema = TEMAS.some((t) => t.id === corpo.evento!.tema) ? (corpo.evento.tema as Tema) : 'refresh'
+    const existente = corpo.evento.id ? eventos.find((e) => e.id === corpo.evento!.id) : undefined
+    if (existente) {
+      existente.nome = nome
+      existente.data = data
+      existente.tema = tema
+      if (typeof corpo.evento.ativo === 'boolean') existente.ativo = corpo.evento.ativo
+    } else {
+      let id = slug(nome) || 'evento'
+      for (let n = 2; eventos.some((e) => e.id === id); n++) id = `${slug(nome)}-${n}`
+      eventos.unshift(novoEvento(id, nome, catalogo, data, tema))
+    }
+    await store.setEventos(eventos)
+    return json({ eventos })
+  }
+
+  if (corpo.acao === 'excluirEvento' && corpo.id) {
+    if (corpo.id === EVENTO_PADRAO) return erro('O evento padrão não pode ser excluído.')
+    await store.encerrar(corpo.id)
+    const restantes = eventos.filter((e) => e.id !== corpo.id)
+    await store.setEventos(restantes)
+    return json({ eventos: restantes })
+  }
+
+  if (corpo.acao === 'apagarEncerrados') {
+    await store.apagarEncerrados(corpo.id || undefined)
+    return json({ ok: true })
+  }
+
+  if (corpo.acao === 'apagarTudo') {
+    if (corpo.confirmar !== 'APAGAR') return erro('Confirmação inválida.')
+    await store.apagarTudo()
+    return json({ ok: true })
+  }
+
+  return erro('Ação desconhecida.')
+}

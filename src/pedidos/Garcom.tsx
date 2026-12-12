@@ -1,110 +1,142 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Logo } from '../components/Logo'
 import { api, ErroApi } from './api'
 import { prepararSom, tocarAviso } from './aviso'
-import { cardapio, chaveOpcao, type Pedido, type StatusPedido } from './cardapio'
+import { formatarTelefone, type Evento, type Pedido, type Produto, type StatusPedido } from './cardapio'
+import { EditorCardapio } from './EditorCardapio'
 
 const CHAVE_PIN = 'gane:pin'
+const CHAVE_EVENTO = 'gane:evento-garcom'
+
+/** Tela de PIN compartilhada pelo painel do garçom e pelo /admin. */
+export function Entrar({ titulo, onEntrou }: { titulo: string; onEntrou: (pin: string) => void }) {
+  const [pin, setPin] = useState(() => localStorage.getItem(CHAVE_PIN) ?? '')
+  const [erro, setErro] = useState('')
+  const tentou = useRef(false)
+
+  const entrar = useCallback(
+    async (valor: string) => {
+      setErro('')
+      prepararSom()
+      try {
+        await api.admin(valor)
+        localStorage.setItem(CHAVE_PIN, valor)
+        onEntrou(valor)
+      } catch (e) {
+        if (e instanceof ErroApi && e.status === 401) localStorage.removeItem(CHAVE_PIN)
+        setErro(e instanceof ErroApi ? e.message : 'Erro ao entrar.')
+      }
+    },
+    [onEntrou],
+  )
+
+  // PIN já salvo neste aparelho: entra direto (só na abertura, não enquanto digita)
+  useEffect(() => {
+    const salvo = localStorage.getItem(CHAVE_PIN)
+    if (salvo && !tentou.current) {
+      tentou.current = true
+      void entrar(salvo)
+    }
+  }, [entrar])
+
+  return (
+    <div className="gc gc-login">
+      <form
+        className="gc-login__caixa"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void entrar(pin)
+        }}
+      >
+        <Logo tone="dark" className="gc-login__logo" />
+        <h1>{titulo}</h1>
+        <input value={pin} onChange={(e) => setPin(e.target.value)} inputMode="numeric" type="password" placeholder="PIN" aria-label="PIN" autoFocus />
+        {erro && <p className="gc-erro">{erro}</p>}
+        <button className="gc-btn gc-btn--acento" type="submit">
+          Entrar
+        </button>
+      </form>
+    </div>
+  )
+}
 
 export function Garcom() {
-  const [pin, setPin] = useState(() => localStorage.getItem(CHAVE_PIN) ?? '')
-  const [logado, setLogado] = useState(false)
-  const [erro, setErro] = useState('')
-
-  const entrar = async (valor: string) => {
-    setErro('')
-    prepararSom()
-    try {
-      await api.listar(valor)
-      localStorage.setItem(CHAVE_PIN, valor)
-      setPin(valor)
-      setLogado(true)
-    } catch (e) {
-      setErro(e instanceof ErroApi ? e.message : 'Erro ao entrar.')
-    }
-  }
-
+  const [pin, setPin] = useState<string | null>(null)
   useEffect(() => {
     document.title = 'Painel do garçom · Ganê'
   }, [])
-
-  if (!logado) {
-    return (
-      <div className="pd pd-garcom">
-        <header className="pd-top">
-          <Logo className="pd-logo" />
-          <span className="pd-mesa">Garçom</span>
-        </header>
-        <form
-          className="pd-main pd-login"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void entrar(pin)
-          }}
-        >
-          <h1>Painel do garçom</h1>
-          <label className="pd-nome">
-            <span>PIN</span>
-            <input value={pin} onChange={(e) => setPin(e.target.value)} inputMode="numeric" type="password" autoFocus />
-          </label>
-          {erro && <p className="pd-erro">{erro}</p>}
-          <button className="pd-btn" type="submit">
-            Entrar
-          </button>
-        </form>
-      </div>
-    )
-  }
-
-  return <Painel pin={pin} onSair={() => setLogado(false)} />
+  if (!pin) return <Entrar titulo="Painel do garçom" onEntrou={setPin} />
+  return <Painel pin={pin} onSair={() => setPin(null)} />
 }
 
 /* ------------------------------------------------------------------ */
 
-const minutos = (desde: number) => {
-  const m = Math.floor((Date.now() - desde) / 60000)
-  return m < 1 ? 'agora' : `${m} min`
-}
+const minutos = (desde: number) => Math.floor((Date.now() - desde) / 60000)
 
 function Painel({ pin, onSair }: { pin: string; onSair: () => void }) {
+  const [eventos, setEventos] = useState<Evento[]>([])
+  const [catalogo, setCatalogo] = useState<Produto[]>([])
+  const [eventoId, setEventoId] = useState<string | null>(() => new URLSearchParams(location.search).get('e') ?? localStorage.getItem(CHAVE_EVENTO))
   const [pedidos, setPedidos] = useState<Pedido[]>([])
-  const [pausado, setPausado] = useState(false)
+  const [evento, setEvento] = useState<Evento | null>(null)
+  const [whatsAuto, setWhatsAuto] = useState(false)
   const [erro, setErro] = useState('')
   const [ocupado, setOcupado] = useState<string | null>(null)
+  const [aba, setAba] = useState<'fazer' | 'prontos' | 'cardapio'>('fazer')
+  const [novos, setNovos] = useState<Set<string>>(new Set())
   const vistos = useRef<Set<string> | null>(null)
   const [, forcar] = useState(0)
-  const [aba, setAba] = useState<'fila' | 'cardapio'>('fila')
+
+  useEffect(() => {
+    api
+      .admin(pin)
+      .then((r) => {
+        setEventos(r.eventos)
+        setCatalogo(r.catalogo)
+        setEventoId((id) => (id && r.eventos.some((e) => e.id === id && e.ativo) ? id : (r.eventos.find((e) => e.ativo)?.id ?? r.eventos[0]?.id ?? null)))
+      })
+      .catch(() => {})
+  }, [pin])
 
   const ler = useCallback(async () => {
+    if (!eventoId) return
     try {
-      const r = await api.listar(pin)
+      const r = await api.listar(pin, eventoId)
       setErro('')
       setPedidos(r.pedidos)
-      setPausado(r.pausado)
-      const ids = new Set(r.pedidos.map((p) => p.id))
-      if (vistos.current && r.pedidos.some((p) => p.status === 'novo' && !vistos.current!.has(p.id))) tocarAviso(1)
-      vistos.current = ids
+      setEvento(r.evento)
+      setWhatsAuto(r.whatsAutomatico)
+      const chegaram = r.pedidos.filter((p) => p.status === 'novo' && vistos.current && !vistos.current.has(p.id))
+      if (chegaram.length) {
+        tocarAviso(1)
+        setNovos(new Set(chegaram.map((p) => p.id)))
+        window.setTimeout(() => setNovos(new Set()), 2500)
+      }
+      vistos.current = new Set(r.pedidos.map((p) => p.id))
     } catch (e) {
       if (e instanceof ErroApi && e.status === 401) onSair()
       else setErro('Sem conexão… tentando de novo.')
     }
-  }, [pin, onSair])
+  }, [pin, eventoId, onSair])
 
   useEffect(() => {
+    if (!eventoId) return
+    localStorage.setItem(CHAVE_EVENTO, eventoId)
+    vistos.current = null
     void ler()
     const t = window.setInterval(ler, 3000)
-    const relogio = window.setInterval(() => forcar((n) => n + 1), 30000)
+    const relogio = window.setInterval(() => forcar((n) => n + 1), 20000)
     return () => {
       window.clearInterval(t)
       window.clearInterval(relogio)
     }
-  }, [ler])
+  }, [ler, eventoId])
 
   const mudar = async (p: Pedido, status: StatusPedido) => {
-    if (status === 'cancelado' && !confirm(`Cancelar o pedido #${p.numero} de ${p.nome}?`)) return
+    if (status === 'cancelado' && !confirm(`Cancelar o pedido ${p.codigo} de ${p.nome}?`)) return
     setOcupado(p.id)
     try {
-      await api.mudar(pin, p.id, status)
+      await api.mudar(pin, p.id, { status })
       await ler()
     } catch (e) {
       setErro(e instanceof ErroApi ? e.message : 'Erro ao atualizar.')
@@ -113,206 +145,196 @@ function Painel({ pin, onSair }: { pin: string; onSair: () => void }) {
     }
   }
 
+  const avisarWhats = async (p: Pedido) => {
+    const texto = `Oi, ${p.nome.split(' ')[0]}! Seu pedido ${p.codigo} está pronto. Retire no carrinho da Ganê.`
+    window.open(`https://wa.me/55${p.telefone}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener')
+    await api.mudar(pin, p.id, { avisadoWhats: true }).catch(() => {})
+    void ler()
+  }
+
   const alternarPausa = async () => {
+    if (!evento) return
     try {
-      const r = await api.pausar(pin, !pausado)
-      setPausado(r.pausado)
+      const r = await api.fila_(pin, { e: evento.id, pausado: !evento.pausado })
+      setEvento(r.evento)
     } catch (e) {
       setErro(e instanceof ErroApi ? e.message : 'Erro.')
     }
   }
 
-  const zerar = async () => {
-    if (!confirm('Começar um novo evento? A numeração volta para #1 e a fila é limpa.')) return
-    await api.zerar(pin).catch(() => {})
-    vistos.current = null
-    await ler()
-  }
-
-  const novos = pedidos.filter((p) => p.status === 'novo')
+  const fazer = pedidos.filter((p) => p.status === 'novo')
   const prontos = pedidos.filter((p) => p.status === 'pronto')
+  const ativos = useMemo(() => eventos.filter((e) => e.ativo), [eventos])
+
+  if (!eventoId)
+    return (
+      <div className="gc">
+        <p className="gc-vazio">
+          Nenhum evento ativo. <a href="/admin">Crie um no painel de administração.</a>
+        </p>
+      </div>
+    )
 
   return (
-    <div className="pd pd-garcom">
-      <header className="pd-top">
-        <Logo className="pd-logo" />
-        <button type="button" className={`pd-pausa${pausado ? ' is-on' : ''}`} onClick={alternarPausa}>
-          {pausado ? 'Retomar pedidos' : 'Pausar pedidos'}
+    <div className="gc">
+      <header className="gc-topo">
+        <Logo tone="dark" className="gc-logo" />
+        {ativos.length > 1 ? (
+          <select className="gc-evento" value={eventoId} onChange={(e) => setEventoId(e.target.value)} aria-label="Evento">
+            {ativos.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.nome}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span className="gc-evento gc-evento--fixo">{evento?.nome}</span>
+        )}
+        <button type="button" className={`gc-pausa${evento?.pausado ? ' is-on' : ''}`} onClick={alternarPausa}>
+          <span className="gc-pausa__ponto" />
+          {evento?.pausado ? 'Pausado' : 'Recebendo'}
         </button>
       </header>
 
-      <nav className="pd-abas">
-        <button type="button" className={aba === 'fila' ? 'is-on' : ''} onClick={() => setAba('fila')}>
-          Fila {novos.length > 0 && <span>{novos.length}</span>}
+      <nav className="gc-abas">
+        <button type="button" className={aba === 'fazer' ? 'is-on' : ''} onClick={() => setAba('fazer')}>
+          Fazer <b>{fazer.length}</b>
+        </button>
+        <button type="button" className={aba === 'prontos' ? 'is-on' : ''} onClick={() => setAba('prontos')}>
+          Prontos <b>{prontos.length}</b>
         </button>
         <button type="button" className={aba === 'cardapio' ? 'is-on' : ''} onClick={() => setAba('cardapio')}>
-          Cardápio do evento
+          Cardápio
         </button>
       </nav>
 
-      {pausado && <div className="pd-alerta">QR pausado: convidados não conseguem pedir agora.</div>}
-      {erro && <div className="pd-alerta">{erro}</div>}
+      {evento?.pausado && <div className="gc-faixa">Pedidos pelo QR pausados. Toque em "Pausado" para voltar a receber.</div>}
+      {erro && <div className="gc-faixa gc-faixa--erro">{erro}</div>}
 
       {aba === 'cardapio' ? (
-        <EditorCardapio pin={pin} />
+        evento && catalogo.length ? (
+          <EditorCardapio
+            catalogo={catalogo}
+            desligados={evento.desligados}
+            onSalvar={async (d) => {
+              const r = await api.fila_(pin, { e: evento.id, desligados: d })
+              setEvento(r.evento)
+            }}
+          />
+        ) : (
+          <p className="gc-vazio">Carregando…</p>
+        )
       ) : (
-      <>
-      <main className="pd-colunas">
-        <section>
-          <h2 className="pd-col__titulo">
-            Preparar <span>{novos.length}</span>
-          </h2>
-          {novos.length === 0 && <p className="pd-vazio">Nenhum pedido na fila.</p>}
-          {novos.map((p) => (
-            <Cartao key={p.id} p={p} ocupado={ocupado === p.id}>
-              <button className="pd-btn pd-btn--ok" type="button" onClick={() => mudar(p, 'pronto')}>
-                Pronto
-              </button>
-              <button className="pd-link" type="button" onClick={() => mudar(p, 'cancelado')}>
-                Cancelar
-              </button>
-            </Cartao>
-          ))}
-        </section>
+        <main className={`gc-colunas gc-colunas--${aba}`}>
+          <section className="gc-col gc-col--fazer">
+            <h2 className="gc-col__titulo">
+              Fazer agora <b>{fazer.length}</b>
+            </h2>
+            {fazer.length === 0 && <p className="gc-vazio">Nenhum pedido na fila.</p>}
+            {fazer.map((p, i) => (
+              <Cartao key={p.id} p={p} ocupado={ocupado === p.id} novo={novos.has(p.id)} primeiro={i === 0}>
+                <button className="gc-btn gc-btn--ok" type="button" onClick={() => mudar(p, 'pronto')}>
+                  Pronto
+                </button>
+                <button className="gc-mini" type="button" onClick={() => mudar(p, 'cancelado')}>
+                  Cancelar
+                </button>
+              </Cartao>
+            ))}
+          </section>
 
-        <section>
-          <h2 className="pd-col__titulo">
-            Aguardando retirada <span>{prontos.length}</span>
-          </h2>
-          {prontos.length === 0 && <p className="pd-vazio">Nada esperando retirada.</p>}
-          {prontos.map((p) => (
-            <Cartao key={p.id} p={p} ocupado={ocupado === p.id} pronto>
-              <button className="pd-btn" type="button" onClick={() => mudar(p, 'entregue')}>
-                Entregue
-              </button>
-              <button className="pd-link" type="button" onClick={() => mudar(p, 'novo')}>
-                Voltar para preparo
-              </button>
-            </Cartao>
-          ))}
-        </section>
-      </main>
-
-      <footer className="pd-garcom__rodape">
-        <button className="pd-link" type="button" onClick={zerar}>
-          Novo evento (zerar numeração)
-        </button>
-      </footer>
-      </>
+          <section className="gc-col gc-col--prontos">
+            <h2 className="gc-col__titulo">
+              Esperando retirada <b>{prontos.length}</b>
+            </h2>
+            {prontos.length === 0 && <p className="gc-vazio">Nada esperando retirada.</p>}
+            {prontos.map((p) => (
+              <Cartao key={p.id} p={p} ocupado={ocupado === p.id} pronto>
+                <button className="gc-btn gc-btn--acento" type="button" onClick={() => mudar(p, 'entregue')}>
+                  Entregue
+                </button>
+                {p.avisadoWhats ? (
+                  <span className="gc-whats gc-whats--ok">{whatsAuto ? 'Avisado no WhatsApp' : 'WhatsApp enviado'}</span>
+                ) : p.telefone ? (
+                  <button className="gc-whats" type="button" onClick={() => avisarWhats(p)}>
+                    Avisar no WhatsApp
+                  </button>
+                ) : null}
+                <button className="gc-mini" type="button" onClick={() => mudar(p, 'novo')}>
+                  Voltar
+                </button>
+              </Cartao>
+            ))}
+          </section>
+        </main>
       )}
+
+      <footer className="gc-rodape">
+        <a href="/admin" className="gc-mini">
+          Administração
+        </a>
+        {evento && (
+          <button
+            type="button"
+            className="gc-mini"
+            onClick={async () => {
+              if (!confirm(`Encerrar a fila de "${evento.nome}"? Os pedidos em aberto saem da tela (ficam no relatório).`)) return
+              await api.fila_(pin, { e: evento.id, encerrar: true }).catch(() => {})
+              void ler()
+            }}
+          >
+            Encerrar fila do evento
+          </button>
+        )}
+      </footer>
     </div>
   )
 }
 
-function Cartao({ p, pronto, ocupado, children }: { p: Pedido; pronto?: boolean; ocupado: boolean; children: React.ReactNode }) {
+function Cartao({
+  p,
+  pronto,
+  ocupado,
+  novo,
+  primeiro,
+  children,
+}: {
+  p: Pedido
+  pronto?: boolean
+  ocupado: boolean
+  novo?: boolean
+  primeiro?: boolean
+  children: React.ReactNode
+}) {
+  const min = minutos(pronto && p.prontoEm ? p.prontoEm : p.criadoEm)
+  const atrasado = !pronto && min >= 8
   return (
-    <article className={`pd-cartao${pronto ? ' is-pronto' : ''}${ocupado ? ' is-ocupado' : ''}`}>
-      <div className="pd-cartao__cab">
-        <span className="pd-cartao__num">#{p.numero}</span>
-        <div>
+    <article className={`gc-card${pronto ? ' is-pronto' : ''}${ocupado ? ' is-ocupado' : ''}${novo ? ' is-novo' : ''}${primeiro ? ' is-primeiro' : ''}`}>
+      <div className="gc-card__cab">
+        <span className="gc-codigo">{p.codigo}</span>
+        <div className="gc-card__quem">
           <strong>{p.nome}</strong>
           <small>
-            {p.mesa ? `Mesa ${p.mesa} · ` : ''}
-            {minutos(pronto && p.prontoEm ? p.prontoEm : p.criadoEm)}
+            {p.mesa ? `Mesa ${p.mesa}` : 'Sem mesa'}
+            {p.telefone ? ` · ${formatarTelefone(p.telefone)}` : ''}
           </small>
         </div>
+        <span className={`gc-tempo${atrasado ? ' is-atrasado' : ''}`}>{min < 1 ? 'agora' : `${min} min`}</span>
       </div>
-      <ul>
+      <ul className="gc-itens">
         {p.itens.map((l, i) => (
           <li key={i}>
-            <b>{l.qtd}×</b> {l.nome}
-            {l.detalhes.length > 0 && <span className="pd-cartao__det">{l.detalhes.join(' · ')}</span>}
+            <img src={l.visual?.fruta?.img ?? l.img} alt="" />
+            <div>
+              <strong>
+                {l.qtd > 1 && <b className="gc-qtd">{l.qtd}×</b>} {l.nome}
+              </strong>
+              {l.detalhes.length > 0 && <span>{l.detalhes.join(' · ')}</span>}
+            </div>
           </li>
         ))}
       </ul>
-      <div className="pd-cartao__acoes">{children}</div>
+      <div className="gc-card__acoes">{children}</div>
     </article>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-
-/** Liga/desliga produtos e opções para o evento de hoje. */
-function EditorCardapio({ pin }: { pin: string }) {
-  const [desligados, setDesligados] = useState<Set<string> | null>(null)
-  const [salvo, setSalvo] = useState(true)
-  const [msg, setMsg] = useState('')
-
-  useEffect(() => {
-    api
-      .fila()
-      .then((f) => setDesligados(new Set(f.desligados)))
-      .catch(() => setMsg('Não consegui carregar o cardápio.'))
-  }, [])
-
-  if (!desligados) return <p className="pd-vazio pd-editor">{msg || 'Carregando…'}</p>
-
-  const alternar = (k: string) => {
-    const n = new Set(desligados)
-    if (n.has(k)) n.delete(k)
-    else n.add(k)
-    setDesligados(n)
-    setSalvo(false)
-    setMsg('')
-  }
-
-  const salvar = async () => {
-    try {
-      const r = await api.salvarCardapio(pin, [...desligados])
-      setDesligados(new Set(r.desligados))
-      setSalvo(true)
-      setMsg('Cardápio salvo. Os convidados já veem a versão nova.')
-    } catch (e) {
-      setMsg(e instanceof ErroApi ? e.message : 'Erro ao salvar.')
-    }
-  }
-
-  return (
-    <main className="pd-editor">
-      <p className="pd-editor__ajuda">Toque para ligar ou desligar o que vai ser servido hoje. Depois, salve.</p>
-      {cardapio.produtos.map((p) => {
-        const prodOn = !desligados.has(p.id)
-        return (
-          <section key={p.id} className={`pd-editor__prod${prodOn ? '' : ' is-off'}`}>
-            <label className="pd-switch">
-              <input type="checkbox" checked={prodOn} onChange={() => alternar(p.id)} />
-              <img src={p.img} alt="" className="pd-editor__img" />
-              <strong>{p.nome}</strong>
-              <span className="pd-switch__ui" aria-hidden="true" />
-            </label>
-            {prodOn &&
-              p.grupos.map((g) => (
-                <div key={g.id} className="pd-editor__grupo">
-                  <h3>{g.titulo}</h3>
-                  <div className={g.comImagem ? 'pd-frutas pd-frutas--mini' : 'pd-chips'}>
-                    {g.opcoes.map((o) => {
-                      const k = chaveOpcao(p.id, g.id, o.id)
-                      const on = !desligados.has(k)
-                      return (
-                        <button
-                          key={o.id}
-                          type="button"
-                          className={`${g.comImagem ? 'pd-fruta' : 'pd-chip'}${on ? ' is-on' : ' is-off'}`}
-                          aria-pressed={on}
-                          onClick={() => alternar(k)}
-                        >
-                          {o.img && <img src={o.img} alt="" />}
-                          <span>{o.nome}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-              ))}
-          </section>
-        )
-      })}
-      <div className="pd-editor__salvar">
-        {msg && <p className="pd-dica">{msg}</p>}
-        <button className="pd-btn" type="button" disabled={salvo} onClick={salvar}>
-          {salvo ? 'Tudo salvo' : 'Salvar cardápio'}
-        </button>
-      </div>
-    </main>
   )
 }

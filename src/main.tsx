@@ -5,10 +5,10 @@ import './styles/global.css'
 import './styles/site.css'
 import App from './App'
 
-/** /pedido, /garcom e /qrcodes abrem o sistema de pedidos; o resto é o site. */
+/** /pedido, /garcom, /admin e /qrcodes abrem o sistema de pedidos; o resto é o site. */
 const PedidosApp = lazy(() => import('./pedidos/PedidosApp'))
 const rota = location.pathname.split('/')[1]?.toLowerCase() ?? ''
-const ehPedidos = ['pedido', 'garcom', 'qrcodes'].includes(rota)
+const ehPedidos = ['pedido', 'garcom', 'admin', 'qrcodes'].includes(rota)
 
 if (ehPedidos) {
   document.querySelector('meta[name="robots"]')?.remove()
