@@ -1,0 +1,215 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Logo } from '../components/Logo'
+import { api, ErroApi } from './api'
+import { prepararSom, tocarAviso } from './aviso'
+import type { Pedido, StatusPedido } from './cardapio'
+
+const CHAVE_PIN = 'gane:pin'
+
+export function Garcom() {
+  const [pin, setPin] = useState(() => localStorage.getItem(CHAVE_PIN) ?? '')
+  const [logado, setLogado] = useState(false)
+  const [erro, setErro] = useState('')
+
+  const entrar = async (valor: string) => {
+    setErro('')
+    prepararSom()
+    try {
+      await api.listar(valor)
+      localStorage.setItem(CHAVE_PIN, valor)
+      setPin(valor)
+      setLogado(true)
+    } catch (e) {
+      setErro(e instanceof ErroApi ? e.message : 'Erro ao entrar.')
+    }
+  }
+
+  useEffect(() => {
+    document.title = 'Painel do garçom · Ganê'
+  }, [])
+
+  if (!logado) {
+    return (
+      <div className="pd pd-garcom">
+        <header className="pd-top">
+          <Logo className="pd-logo" />
+          <span className="pd-mesa">Garçom</span>
+        </header>
+        <form
+          className="pd-main pd-login"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void entrar(pin)
+          }}
+        >
+          <h1>Painel do garçom</h1>
+          <label className="pd-nome">
+            <span>PIN</span>
+            <input value={pin} onChange={(e) => setPin(e.target.value)} inputMode="numeric" type="password" autoFocus />
+          </label>
+          {erro && <p className="pd-erro">{erro}</p>}
+          <button className="pd-btn" type="submit">
+            Entrar
+          </button>
+        </form>
+      </div>
+    )
+  }
+
+  return <Painel pin={pin} onSair={() => setLogado(false)} />
+}
+
+/* ------------------------------------------------------------------ */
+
+const minutos = (desde: number) => {
+  const m = Math.floor((Date.now() - desde) / 60000)
+  return m < 1 ? 'agora' : `${m} min`
+}
+
+function Painel({ pin, onSair }: { pin: string; onSair: () => void }) {
+  const [pedidos, setPedidos] = useState<Pedido[]>([])
+  const [pausado, setPausado] = useState(false)
+  const [erro, setErro] = useState('')
+  const [ocupado, setOcupado] = useState<string | null>(null)
+  const vistos = useRef<Set<string> | null>(null)
+  const [, forcar] = useState(0)
+
+  const ler = useCallback(async () => {
+    try {
+      const r = await api.listar(pin)
+      setErro('')
+      setPedidos(r.pedidos)
+      setPausado(r.pausado)
+      const ids = new Set(r.pedidos.map((p) => p.id))
+      if (vistos.current && r.pedidos.some((p) => p.status === 'novo' && !vistos.current!.has(p.id))) tocarAviso(1)
+      vistos.current = ids
+    } catch (e) {
+      if (e instanceof ErroApi && e.status === 401) onSair()
+      else setErro('Sem conexão… tentando de novo.')
+    }
+  }, [pin, onSair])
+
+  useEffect(() => {
+    void ler()
+    const t = window.setInterval(ler, 3000)
+    const relogio = window.setInterval(() => forcar((n) => n + 1), 30000)
+    return () => {
+      window.clearInterval(t)
+      window.clearInterval(relogio)
+    }
+  }, [ler])
+
+  const mudar = async (p: Pedido, status: StatusPedido) => {
+    if (status === 'cancelado' && !confirm(`Cancelar o pedido #${p.numero} de ${p.nome}?`)) return
+    setOcupado(p.id)
+    try {
+      await api.mudar(pin, p.id, status)
+      await ler()
+    } catch (e) {
+      setErro(e instanceof ErroApi ? e.message : 'Erro ao atualizar.')
+    } finally {
+      setOcupado(null)
+    }
+  }
+
+  const alternarPausa = async () => {
+    try {
+      const r = await api.pausar(pin, !pausado)
+      setPausado(r.pausado)
+    } catch (e) {
+      setErro(e instanceof ErroApi ? e.message : 'Erro.')
+    }
+  }
+
+  const zerar = async () => {
+    if (!confirm('Começar um novo evento? A numeração volta para #1 e a fila é limpa.')) return
+    await api.zerar(pin).catch(() => {})
+    vistos.current = null
+    await ler()
+  }
+
+  const novos = pedidos.filter((p) => p.status === 'novo')
+  const prontos = pedidos.filter((p) => p.status === 'pronto')
+
+  return (
+    <div className="pd pd-garcom">
+      <header className="pd-top">
+        <Logo className="pd-logo" />
+        <button type="button" className={`pd-pausa${pausado ? ' is-on' : ''}`} onClick={alternarPausa}>
+          {pausado ? 'Retomar pedidos' : 'Pausar pedidos'}
+        </button>
+      </header>
+
+      {pausado && <div className="pd-alerta">QR pausado: convidados não conseguem pedir agora.</div>}
+      {erro && <div className="pd-alerta">{erro}</div>}
+
+      <main className="pd-colunas">
+        <section>
+          <h2 className="pd-col__titulo">
+            Preparar <span>{novos.length}</span>
+          </h2>
+          {novos.length === 0 && <p className="pd-vazio">Nenhum pedido na fila. 🎉</p>}
+          {novos.map((p) => (
+            <Cartao key={p.id} p={p} ocupado={ocupado === p.id}>
+              <button className="pd-btn pd-btn--ok" type="button" onClick={() => mudar(p, 'pronto')}>
+                Pronto ✅
+              </button>
+              <button className="pd-link" type="button" onClick={() => mudar(p, 'cancelado')}>
+                Cancelar
+              </button>
+            </Cartao>
+          ))}
+        </section>
+
+        <section>
+          <h2 className="pd-col__titulo">
+            Aguardando retirada <span>{prontos.length}</span>
+          </h2>
+          {prontos.length === 0 && <p className="pd-vazio">Nada esperando retirada.</p>}
+          {prontos.map((p) => (
+            <Cartao key={p.id} p={p} ocupado={ocupado === p.id} pronto>
+              <button className="pd-btn" type="button" onClick={() => mudar(p, 'entregue')}>
+                Entregue 🤝
+              </button>
+              <button className="pd-link" type="button" onClick={() => mudar(p, 'novo')}>
+                Voltar para preparo
+              </button>
+            </Cartao>
+          ))}
+        </section>
+      </main>
+
+      <footer className="pd-garcom__rodape">
+        <button className="pd-link" type="button" onClick={zerar}>
+          Novo evento (zerar numeração)
+        </button>
+      </footer>
+    </div>
+  )
+}
+
+function Cartao({ p, pronto, ocupado, children }: { p: Pedido; pronto?: boolean; ocupado: boolean; children: React.ReactNode }) {
+  return (
+    <article className={`pd-cartao${pronto ? ' is-pronto' : ''}${ocupado ? ' is-ocupado' : ''}`}>
+      <div className="pd-cartao__cab">
+        <span className="pd-cartao__num">#{p.numero}</span>
+        <div>
+          <strong>{p.nome}</strong>
+          <small>
+            {p.mesa ? `Mesa ${p.mesa} · ` : ''}
+            {minutos(pronto && p.prontoEm ? p.prontoEm : p.criadoEm)}
+          </small>
+        </div>
+      </div>
+      <ul>
+        {p.itens.map((l) => (
+          <li key={`${l.itemId}|${l.sabor ?? ''}`}>
+            <b>{l.qtd}×</b> {l.nome}
+            {l.sabor ? ` · ${l.sabor}` : ''}
+          </li>
+        ))}
+      </ul>
+      <div className="pd-cartao__acoes">{children}</div>
+    </article>
+  )
+}

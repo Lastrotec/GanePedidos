@@ -1,6 +1,6 @@
 # Ganê — Landing page de pré-lançamento
 
-Site estático (Vite + React + TypeScript + GSAP) da Ganê, experiências gastronômicas para eventos em Salvador, BA. Não tem backend nem banco de dados.
+Site (Vite + React + TypeScript + GSAP) da Ganê, experiências gastronômicas para eventos em Salvador, BA, com o sistema de **pedidos por QR Code** para eventos.
 
 ## Rodar localmente
 
@@ -63,3 +63,25 @@ pelo endereço final, por exemplo `https://gane.com.br/og-image.png`, e adicione
 - `src/styles/`: `global.css` (cores e fontes da marca) e `site.css` (layout)
 - `src/motion/`: GSAP, preferências de movimento e animações de entrada
 - `public/`: favicon, ícone Apple, imagem de compartilhamento (`og-image.png`)
+
+## Sistema de pedidos por QR Code
+
+O convidado lê o QR Code da mesa, monta o pedido e recebe um número. O garçom vê a fila
+num celular/tablet, toca em **Pronto** e a tela do convidado toca, vibra e fica verde.
+O convidado só vai ao carrinho buscar quando está pronto.
+
+| Página | Quem usa | O que faz |
+|---|---|---|
+| `/pedido?mesa=12` | Convidado | Cardápio, nome e número do pedido; acompanha o status |
+| `/garcom` | Garçom | Fila "Preparar" → "Aguardando retirada" → "Entregue"; pausar pedidos; zerar numeração |
+| `/qrcodes` | Equipe | Gera e imprime os QR Codes das mesas |
+
+- **Cardápio, limites e sabores:** `src/pedidos/cardapio.ts`
+  (máximo de itens por pedido e de pedidos em preparo antes de pausar sozinho).
+- **API:** funções da Vercel em `api/` (`/api/pedidos` e `/api/fila`).
+- **Banco:** Redis (Upstash). Na Vercel: *Storage → Create Database → Upstash for Redis*
+  e conecte ao projeto. As variáveis `KV_REST_API_URL` e `KV_REST_API_TOKEN` são criadas sozinhas.
+- **PIN do garçom:** variável de ambiente `GARCOM_PIN` no projeto da Vercel.
+
+Em desenvolvimento (`npm run dev`) a API roda junto com o Vite, guarda tudo em memória
+e o PIN é `1234`.
