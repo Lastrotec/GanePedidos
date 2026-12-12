@@ -10,7 +10,7 @@ Recortadas (fundo removido) a partir de fotos do Wikimedia Commons. As versões 
 | abacaxi.png | File:Pineapple on white table.jpg | Julien Pianetti | CC0 |
 | acerola.png | File:Acerola Malpighia glabra.jpg | Marcelo P. B. Silva | Domínio público |
 | umbu.png | File:Umbu fruto aberto e fechado em fundo preto (versão cortada).jpg | Rodrigo.Argenton | CC BY-SA 4.0 |
-| maracuja.png | File:Passio Arto Alanenpaa 82392.JPG | Arto Alanenpää | Domínio público |
+| maracuja.png | File:Passionfruit (whole and half).jpg | Azreey | CC BY-SA 4.0 |
 | uva.png | File:USDA Eat Healthy Food Group Gallery serving size medium bunch purple grapes.jpg | USDA | Domínio público |
 | manga.png | File:Mango on a white background.png | Ninjatacoshell | CC BY-SA 3.0 |
 | caju.png | File:Cashew apples.jpg | Abhishek Jacob | CC BY-SA 3.0 |
