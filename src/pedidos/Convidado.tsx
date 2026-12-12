@@ -624,8 +624,12 @@ function Revisar({
 }) {
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState('')
+  // Trava contra toque duplo: o segundo toque chega antes do botão desabilitar.
+  const travado = useRef(false)
 
   const enviar = async () => {
+    if (travado.current) return
+    travado.current = true
     setErro('')
     setEnviando(true)
     prepararSom()
@@ -635,6 +639,7 @@ function Revisar({
     } catch (e) {
       setErro(e instanceof ErroApi ? e.message : 'Algo deu errado. Tente de novo.')
     } finally {
+      travado.current = false
       setEnviando(false)
     }
   }
