@@ -46,16 +46,16 @@ Para cada modelo:
 **`pedido_pronto`**
 ```
 Olá, *{{1}}*!
-Seu pedido de *{{2}}* está pronto.
-Mostre o código *{{3}}* no carrinho da Ganê.
+Seu pedido de *{{2}}* está pronto para retirada.
+Código do pedido: *{{3}}*. Apresente no balcão da Ganê.
 ```
 Exemplos: {{1}} = `Marina`, {{2}} = `Aroska sem álcool (Morango e Sprite)`, {{3}} = `VWQ`
 
-O negrito sai dos asteriscos: selecione a variável e toque no **B** do editor (ou digite os `*` em volta).
+Não use a palavra "carrinho": a Meta lê como carrinho de compras e recusa como propaganda (INCORRECT_CATEGORY). O negrito sai dos asteriscos: selecione a variável e toque no **B** do editor (ou digite os `*` em volta).
 
 **`pedido_na_mesa`** (só se for usar a opção "Garçom leva na mesa")
 ```
-Olá, *{{1}}*! Seu pedido de *{{2}}* está pronto e o garçom já vai levar na mesa {{3}}. Bom proveito!
+Olá, *{{1}}*! Seu pedido de *{{2}}* está pronto e o garçom vai levar até a mesa {{3}}.
 ```
 Exemplos: {{1}} = `Marina`, {{2}} = `Aroska sem álcool (Morango e Sprite)`, {{3}} = `4`
 

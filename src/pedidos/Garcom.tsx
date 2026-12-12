@@ -218,8 +218,8 @@ function Quadro({ pin, onSair }: { pin: string; onSair: () => void }) {
     const nome = p.nome.split(' ')[0]
     const pedido = descreverParaAviso(p.itens)
     const texto = levaNaMesa(evento, p.mesa)
-      ? `Olá, *${nome}*! Seu pedido de *${pedido}* está pronto e o garçom já vai levar na mesa ${p.mesa}. Bom proveito!`
-      : `Olá, *${nome}*! Seu pedido de *${pedido}* está pronto. Mostre o código *${p.codigo}* no carrinho da Ganê.`
+      ? `Olá, *${nome}*! Seu pedido de *${pedido}* está pronto e o garçom vai levar até a mesa ${p.mesa}.`
+      : `Olá, *${nome}*! Seu pedido de *${pedido}* está pronto para retirada. Código do pedido: *${p.codigo}*. Apresente no balcão da Ganê.`
     window.open(`https://wa.me/55${p.telefone}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener')
     await api.mudar(pin, p.id, { avisadoWhats: true }).catch(() => {})
     void ler()

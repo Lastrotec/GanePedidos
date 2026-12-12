@@ -3,10 +3,10 @@
  *
  * Uma mensagem por pedido (cada uma tem custo), só quando fica pronto:
  *  1. Retirada no balcão → modelo WHATSAPP_TEMPLATE (padrão: pedido_pronto)
- *     "Olá, *{{1}}*! Seu pedido de *{{2}}* está pronto. Mostre o código *{{3}}* no carrinho da Ganê."
+ *     "Olá, *{{1}}*! Seu pedido de *{{2}}* está pronto para retirada. Código do pedido: *{{3}}*. Apresente no balcão da Ganê."
  *     {{1}} nome · {{2}} o que pediu · {{3}} código
  *  2. Garçom leva na mesa → modelo WHATSAPP_TEMPLATE_MESA (padrão: pedido_na_mesa)
- *     "Olá, *{{1}}*! Seu pedido de *{{2}}* está pronto e o garçom já vai levar na mesa {{3}}. Bom proveito!"
+ *     "Olá, *{{1}}*! Seu pedido de *{{2}}* está pronto e o garçom vai levar até a mesa {{3}}."
  *     {{1}} nome · {{2}} o que pediu · {{3}} mesa
  *
  * Dois jeitos de enviar (Vercel → Settings → Environment Variables):
