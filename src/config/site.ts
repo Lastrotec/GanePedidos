@@ -89,8 +89,7 @@ export const site = {
         id: 'drinks',
         title: 'Caipiroskas sem álcool e coquetéis',
         description: 'Drinks refrescantes e coloridos para brindar a noite toda.',
-        // TODO: trocar por uma foto real dos drinks da Ganê em /public/images/
-        photo: { src: '/images/carrinho-1-800.webp', alt: 'Carrinho Ganê montado para servir drinks no evento' },
+        photo: { src: '/images/drinks-800.webp', alt: 'Caipiroskas sem álcool coloridas decoradas com morango, limão e hortelã' },
       },
       {
         id: 'outras',
