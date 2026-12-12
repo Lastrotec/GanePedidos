@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Logo } from '../components/Logo'
 import { api, ErroApi } from './api'
 import { InstalarApp } from './Instalar'
-import { gruposAroska, paginaPadrao, slug, TEMAS, type Efeito, type Evento, type Grupo, type Opcao, type PaginaEvento, type Pedido, type Produto, type Pronto, type Tema, type TipoGrupo } from './cardapio'
+import { gruposAroska, mascaraTelefone, paginaPadrao, slug, TEMAS, type Efeito, type Evento, type Grupo, type Opcao, type PaginaEvento, type Pedido, type Produto, type Pronto, type Tema, type TipoGrupo } from './cardapio'
 import { EditorCardapio } from './EditorCardapio'
 import { Entrar } from './Garcom'
 
@@ -23,11 +23,13 @@ function Painel({ pin }: { pin: string }) {
   const [eventos, setEventos] = useState<Evento[]>([])
   const [catalogo, setCatalogo] = useState<Produto[]>([])
   const [msg, setMsg] = useState('')
+  const [whats, setWhats] = useState<boolean | null>(null)
 
   const recarregar = useCallback(async () => {
     const r = await api.admin(pin)
     setEventos(r.eventos)
     setCatalogo(r.catalogo)
+    setWhats(Boolean(r.whatsAutomatico))
   }, [pin])
 
   useEffect(() => {
@@ -69,7 +71,7 @@ function Painel({ pin }: { pin: string }) {
       {aba === 'eventos' && <Eventos pin={pin} eventos={eventos} catalogo={catalogo} setEventos={setEventos} avisar={avisar} falha={falha} />}
       {aba === 'catalogo' && <Catalogo pin={pin} catalogo={catalogo} setCatalogo={setCatalogo} avisar={avisar} falha={falha} />}
       {aba === 'relatorios' && <Relatorios pin={pin} eventos={eventos} falha={falha} />}
-      {aba === 'sistema' && <Sistema pin={pin} eventos={eventos} avisar={avisar} falha={falha} />}
+      {aba === 'sistema' && <Sistema pin={pin} eventos={eventos} whats={whats} avisar={avisar} falha={falha} />}
     </div>
   )
 }
@@ -867,11 +869,56 @@ function Relatorios({ pin, eventos, falha }: { pin: string; eventos: Evento[]; f
 
 /* -------------------------------- Sistema -------------------------------- */
 
-function Sistema({ pin, eventos, avisar, falha }: Comum & { eventos: Evento[] }) {
+function TesteWhats({ pin, whats, falha }: { pin: string; whats: boolean | null; falha: (e: unknown) => void }) {
+  const [tel, setTel] = useState('')
+  const [tipo, setTipo] = useState<'recebido' | 'pronto' | 'mesa'>('recebido')
+  const [enviando, setEnviando] = useState(false)
+  const [res, setRes] = useState<{ ok: boolean; detalhe: string } | null>(null)
+  return (
+    <section className="gc-bloco">
+      <h2>WhatsApp automático</h2>
+      <p className={`gc-whats-status${whats ? ' is-ok' : ''}`}>
+        <i />
+        {whats === null ? 'Verificando…' : whats ? 'Configurado. Os avisos saem sozinhos.' : 'Ainda não configurado. Enquanto isso, o garçom avisa pelo botão do painel.'}
+      </p>
+      <p className="gc-editor__ajuda">Manda uma mensagem de teste com dados de exemplo (Teste, código ABC) e mostra o que a Meta respondeu.</p>
+      <div className="gc-linha">
+        <input value={tel} onChange={(e) => setTel(mascaraTelefone(e.target.value))} inputMode="tel" placeholder="(71) 99999-9999" aria-label="WhatsApp para o teste" />
+        <select className="gc-evento" value={tipo} onChange={(e) => setTipo(e.target.value as typeof tipo)} aria-label="Modelo">
+          <option value="recebido">Pedido recebido</option>
+          <option value="pronto">Pedido pronto (balcão)</option>
+          <option value="mesa">Pedido pronto (na mesa)</option>
+        </select>
+        <button
+          type="button"
+          className="gc-btn gc-btn--acento"
+          disabled={enviando || !tel}
+          onClick={async () => {
+            setEnviando(true)
+            setRes(null)
+            try {
+              setRes(await api.testeWhats(pin, tel, tipo))
+            } catch (e) {
+              falha(e)
+            } finally {
+              setEnviando(false)
+            }
+          }}
+        >
+          {enviando ? 'Enviando…' : 'Enviar teste'}
+        </button>
+      </div>
+      {res && <p className={`gc-whats-res${res.ok ? ' is-ok' : ''}`}>{res.ok ? 'Enviado. Confira o WhatsApp.' : res.detalhe}</p>}
+    </section>
+  )
+}
+
+function Sistema({ pin, eventos, whats, avisar, falha }: Comum & { eventos: Evento[]; whats: boolean | null }) {
   const [eid, setEid] = useState('')
   const [frase, setFrase] = useState('')
   return (
     <main className="gc-pagina">
+      <TesteWhats pin={pin} whats={whats} falha={falha} />
       <section className="gc-bloco">
         <h2>Apagar pedidos de eventos antigos</h2>
         <p className="gc-editor__ajuda">Remove do banco os pedidos já encerrados (entregues, cancelados ou de filas encerradas). Pedidos em andamento não são tocados. Baixe a planilha antes, se quiser guardar.</p>

@@ -45,7 +45,9 @@ export const api = {
     chamar<{ evento: Evento }>('/api/fila', { method: 'POST', body: JSON.stringify(corpo) }, pin),
 
   // Admin
-  admin: (pin: string) => chamar<{ catalogo: Produto[]; eventos: Evento[] }>('/api/admin', undefined, pin),
+  admin: (pin: string) => chamar<{ catalogo: Produto[]; eventos: Evento[]; whatsAutomatico?: boolean }>('/api/admin', undefined, pin),
+  testeWhats: (pin: string, telefone: string, tipo: 'recebido' | 'pronto' | 'mesa') =>
+    chamar<{ ok: boolean; detalhe: string }>('/api/admin', { method: 'POST', body: JSON.stringify({ acao: 'testeWhats', telefone, tipo }) }, pin),
   salvarCatalogo: (pin: string, catalogo: Produto[]) =>
     chamar<{ catalogo: Produto[] }>('/api/admin', { method: 'POST', body: JSON.stringify({ acao: 'catalogo', catalogo }) }, pin),
   salvarEvento: (pin: string, evento: Partial<Evento>) =>

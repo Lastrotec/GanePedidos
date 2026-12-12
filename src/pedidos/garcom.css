@@ -1976,3 +1976,36 @@
   color: var(--prep);
   font-weight: 700;
 }
+
+/* ===== Teste do WhatsApp ===== */
+.gc-whats-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 10px;
+  font-weight: 600;
+  color: var(--tinta2);
+}
+.gc-whats-status i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--novo);
+  flex: none;
+}
+.gc-whats-status.is-ok i {
+  background: var(--pronto);
+}
+.gc-whats-res {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fde8e8;
+  color: #8a2a2a;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.gc-whats-res.is-ok {
+  background: color-mix(in srgb, var(--pronto) 12%, var(--papel));
+  color: #12613a;
+}

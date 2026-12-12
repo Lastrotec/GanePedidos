@@ -6,11 +6,13 @@
  *   POST { acao: 'excluirEvento', id }
  *   POST { acao: 'apagarEncerrados', id? }  apaga pedidos já encerrados (de um evento ou de todos)
  *   POST { acao: 'apagarTudo', confirmar: 'APAGAR' }  zera todos os pedidos
+ *   POST { acao: 'testeWhats', telefone, tipo }  manda um modelo de teste pelo WhatsApp
  *   GET  ?relatorio=<evento>              todos os pedidos do evento, para a planilha
  */
-import { EVENTO_PADRAO, limparTexto, novoEvento, slug, TEMAS, validarCatalogo, validarPagina, type Evento, type Tema } from '../src/pedidos/cardapio.js'
+import { EVENTO_PADRAO, limparTelefone, limparTexto, novoEvento, telefoneValido, AVISO_TELEFONE, slug, TEMAS, validarCatalogo, validarPagina, type Evento, type Tema } from '../src/pedidos/cardapio.js'
 import { erro, garcomAutorizado, json, semBanco } from './_lib/http.js'
 import { store } from './_lib/store.js'
+import { testarWhats, whatsAutomatico } from './_lib/whatsapp.js'
 
 export async function GET(req: Request): Promise<Response> {
   const bloqueio = semBanco()
@@ -19,7 +21,7 @@ export async function GET(req: Request): Promise<Response> {
   const rel = new URL(req.url).searchParams.get('relatorio')
   if (rel) return json({ pedidos: await store.historico(rel) })
   const [catalogo, eventos] = await Promise.all([store.catalogo(), store.eventos()])
-  return json({ catalogo, eventos })
+  return json({ catalogo, eventos, whatsAutomatico })
 }
 
 export async function POST(req: Request): Promise<Response> {
@@ -27,11 +29,18 @@ export async function POST(req: Request): Promise<Response> {
   if (bloqueio) return bloqueio
   if (!garcomAutorizado(req)) return erro('PIN inválido.', 401)
 
-  let corpo: { acao?: string; catalogo?: unknown; evento?: Partial<Evento>; id?: string; confirmar?: string }
+  let corpo: { acao?: string; catalogo?: unknown; evento?: Partial<Evento>; id?: string; confirmar?: string; telefone?: string; tipo?: string }
   try {
     corpo = (await req.json()) as typeof corpo
   } catch {
     return erro('Pedido inválido.')
+  }
+
+  if (corpo.acao === 'testeWhats') {
+    const t = limparTelefone(String(corpo.telefone ?? ''))
+    if (!telefoneValido(t)) return erro(AVISO_TELEFONE)
+    const tipo = corpo.tipo === 'pronto' || corpo.tipo === 'mesa' ? corpo.tipo : 'recebido'
+    return json(await testarWhats(t, tipo))
   }
 
   if (corpo.acao === 'catalogo') {
