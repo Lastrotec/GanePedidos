@@ -1259,3 +1259,22 @@ html[data-tema] body {
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
     0 30px 60px -20px rgba(0, 0, 0, 0.7);
 }
+
+/* Cancelar pedido */
+.lq-cancelar {
+  justify-self: center;
+  margin-top: 4px;
+  color: var(--txt3);
+  font-size: 0.85rem;
+}
+.lq-modal__codigo {
+  color: var(--acento) !important;
+  letter-spacing: 0.1em;
+}
+.lq-btn--perigo {
+  background: #e5484d;
+  color: #fff;
+}
+.lq-modal .lq-link {
+  margin-top: 4px;
+}

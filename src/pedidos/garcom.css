@@ -1678,3 +1678,134 @@
   font-weight: 700;
   text-align: center;
 }
+
+/* Três modos: Refresh, Cascata, Fondue */
+.gc-temas {
+  grid-template-columns: repeat(3, 1fr);
+}
+@media (max-width: 520px) {
+  .gc-temas {
+    grid-template-columns: 1fr;
+  }
+}
+.gc-tema--chocolate {
+  background-image: url('/images/chocolate-pote.webp');
+}
+.gc-tema--fondue {
+  background-image: url('/images/fondue-800.webp');
+}
+.gc-ev--fondue {
+  border-left-color: #c0562f;
+}
+
+/* Cancelados pelo convidado e sobras */
+.gc-cancelados {
+  display: grid;
+  gap: 8px;
+  margin: 10px 16px 0;
+}
+.gc-cancelado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: #fff;
+  border: 2px solid #e5484d;
+  box-shadow: 0 10px 24px -14px rgba(229, 72, 77, 0.6);
+  animation: gc-entra 0.4s both;
+}
+.gc-cancelado__txt {
+  flex: 1 1 220px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+.gc-cancelado__txt b {
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #e5484d;
+}
+.gc-cancelado__txt span {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.gc-cancelado__acoes {
+  display: flex;
+  gap: 8px;
+}
+.gc-cancelado__acoes button {
+  border: 0;
+  border-radius: 999px;
+  padding: 11px 18px;
+  font-weight: 750;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.gc-cancelado__sim {
+  background: var(--pronto);
+  color: #fff !important;
+}
+.gc-cancelado__nao {
+  background: rgba(31, 21, 14, 0.08);
+}
+.gc-sobras {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 16px 0;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.7);
+}
+.gc-sobras > strong {
+  font-size: 0.8rem;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--pronto);
+}
+.gc-sobra {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 6px 6px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pronto) 12%, #fff);
+  font-weight: 650;
+  font-size: 0.85rem;
+}
+.gc-sobra button {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(31, 21, 14, 0.08);
+  cursor: pointer;
+}
+.gc-card__sobra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 8px 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--pronto) 12%, #fff);
+  font-weight: 650;
+  font-size: 0.85rem;
+  color: #11603a;
+}
+.gc-card__sobra button {
+  border: 0;
+  border-radius: 999px;
+  padding: 9px 14px;
+  background: var(--pronto);
+  color: #fff !important;
+  font-weight: 750;
+  cursor: pointer;
+}

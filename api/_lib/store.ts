@@ -7,7 +7,7 @@
  *
  * Sem essas variáveis (desenvolvimento), usa memória local.
  */
-import { catalogoPadrao, EVENTO_PADRAO, novoEvento, type Evento, type Pedido, type Produto } from '../../src/pedidos/cardapio.js'
+import { catalogoPadrao, EVENTO_PADRAO, novoEvento, type Evento, type Pedido, type Produto, type Sobra } from '../../src/pedidos/cardapio.js'
 
 export const SB_URL = process.env.SUPABASE_URL?.replace(/\/+$/, '')
 export const SB_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -26,7 +26,7 @@ export interface Store {
    * Grava o pedido. Com `statusAntes`, só grava se o status no banco ainda for esse
    * (dois aparelhos apertando ao mesmo tempo: só um vence). false = alguém mudou antes.
    */
-  atualizar(p: Pedido, ativo: boolean, statusAntes?: Pedido['status']): Promise<boolean>
+  atualizar(p: Pedido, ativo: boolean, statusAntes?: Pedido['status'], sobraAntes?: Sobra | null): Promise<boolean>
   buscar(id: string): Promise<Pedido | null>
   ativos(evento: string): Promise<Pedido[]>
   encerrar(evento: string): Promise<void>
@@ -66,8 +66,16 @@ async function sb<T>(caminho: string, init: RequestInit = {}): Promise<T> {
   return (txt ? JSON.parse(txt) : null) as T
 }
 
+/*
+ * O estado do cancelamento (Pedido.sobra) fica na coluna antiga "numero", que não é mais usada
+ * desde o código de 3 letras: assim não precisa de outra migração no banco.
+ */
+const SOBRA_NUM: Record<Sobra, number> = { cancelou: 1, pendente: 2, sobra: 3, descartado: 4, usado: 5 }
+const NUM_SOBRA = Object.fromEntries(Object.entries(SOBRA_NUM).map(([k, v]) => [v, k])) as Record<number, Sobra>
+
 interface Linha {
   id: string
+  numero: number | null
   codigo: string
   evento: string
   nome: string
@@ -83,6 +91,7 @@ interface Linha {
 
 const paraLinha = (p: Pedido, ativo: boolean): Linha => ({
   id: p.id,
+  numero: p.sobra ? SOBRA_NUM[p.sobra] : null,
   codigo: p.codigo,
   evento: p.evento,
   nome: p.nome,
@@ -108,6 +117,7 @@ const deLinha = (l: Linha): Pedido => ({
   criadoEm: Number(l.criado_em),
   prontoEm: l.pronto_em ? Number(l.pronto_em) : undefined,
   avisadoWhats: l.avisado_whats,
+  ...(l.numero && NUM_SOBRA[l.numero] ? { sobra: NUM_SOBRA[l.numero] } : {}),
 })
 
 async function lerConfig<T>(chave: string): Promise<T | undefined> {
@@ -140,8 +150,9 @@ const supabaseStore: Store = {
       throw e
     }
   },
-  async atualizar(p, ativo, statusAntes) {
-    const cond = statusAntes ? `&status=eq.${statusAntes}` : ''
+  async atualizar(p, ativo, statusAntes, sobraAntes) {
+    let cond = statusAntes ? `&status=eq.${statusAntes}` : ''
+    if (sobraAntes !== undefined) cond += sobraAntes === null ? '&numero=is.null' : `&numero=eq.${SOBRA_NUM[sobraAntes]}`
     const r = await sb<{ id: string }[]>(`gane_pedidos?id=eq.${encodeURIComponent(p.id)}${cond}&select=id`, {
       method: 'PATCH',
       headers: { Prefer: 'return=representation' },
@@ -203,8 +214,9 @@ const memStore: Store = {
     M.ativos.add(p.id)
     return true
   },
-  async atualizar(p, ativo, statusAntes) {
+  async atualizar(p, ativo, statusAntes, sobraAntes) {
     if (statusAntes && M.pedidos.get(p.id)?.status !== statusAntes) return false
+    if (sobraAntes !== undefined && (M.pedidos.get(p.id)?.sobra ?? null) !== sobraAntes) return false
     M.pedidos.set(p.id, structuredClone(p))
     if (ativo) M.ativos.add(p.id)
     else M.ativos.delete(p.id)

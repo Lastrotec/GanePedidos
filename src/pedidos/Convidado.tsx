@@ -10,6 +10,7 @@ import {
   limparTelefone,
   paginaPadrao,
   podeMontar,
+  visualDoTema,
   telefoneValido,
   visualDe,
   type EstadoFila,
@@ -73,13 +74,15 @@ export function Convidado() {
     }
   }, [eventoId])
 
-  const tema: Tema = fila?.evento?.tema ?? 'refresh'
-  // Personalização do evento (textos, foto de fundo, cor), com o padrão do tema por baixo
+  const modo: Tema = fila?.evento?.tema ?? 'refresh'
+  // Visual: cascata e fondue usam as animações de chocolate
+  const tema: Tema = visualDoTema(modo)
+  // Personalização do evento (textos, foto de fundo, cor), com o padrão do modo por baixo
   const pagina = useMemo(() => {
-    const padrao = paginaPadrao(tema)
+    const padrao = paginaPadrao(modo)
     const p = fila?.evento?.pagina ?? {}
     return { ...padrao, ...Object.fromEntries(Object.entries(p).filter(([, v]) => v)) } as typeof padrao
-  }, [tema, fila?.evento?.pagina])
+  }, [modo, fila?.evento?.pagina])
   useEffect(() => {
     document.documentElement.dataset.tema = tema
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#0c0a09')
@@ -796,6 +799,20 @@ function Acompanhar({ id, tema, telefone, msgPronto, onNovo }: { id: string; tem
     localStorage.setItem(chaveAviso, '1')
     setAvisoVisto(true)
   }
+  const [confirmarCancelar, setConfirmarCancelar] = useState(false)
+  const [cancelando, setCancelando] = useState(false)
+  const cancelar = async () => {
+    setCancelando(true)
+    try {
+      await api.cancelar(id)
+      setConfirmarCancelar(false)
+      await ler()
+    } catch (e) {
+      setErro(e instanceof ErroApi ? e.message : 'Não deu para cancelar. Tente de novo.')
+    } finally {
+      setCancelando(false)
+    }
+  }
   const anterior = useRef<StatusPedido | null>(null)
 
   const ler = useCallback(async () => {
@@ -852,7 +869,7 @@ function Acompanhar({ id, tema, telefone, msgPronto, onNovo }: { id: string; tem
               'Pedido cancelado'
             )}
           </h1>
-          <p className="lq-texto">{p.status === 'entregue' ? 'Que tal mais uma?' : 'Fale com a equipe no carrinho se precisar.'}</p>
+          <p className="lq-texto">{p.status === 'entregue' ? 'Que tal mais uma?' : 'Quer pedir outra coisa?'}</p>
           <button className="lq-btn" type="button" onClick={onNovo}>
             Fazer novo pedido <Seta />
           </button>
@@ -958,6 +975,26 @@ function Acompanhar({ id, tema, telefone, msgPronto, onNovo }: { id: string; tem
       <button type="button" className="lq-mais" onClick={onNovo}>
         + Fazer outro pedido
       </button>
+      <button type="button" className="lq-link lq-cancelar" onClick={() => setConfirmarCancelar(true)}>
+        Cancelar este pedido
+      </button>
+
+      {confirmarCancelar && (
+        <div className="lq-modal" role="dialog" aria-modal="true" aria-labelledby="lq-cancelar-titulo" onClick={() => !cancelando && setConfirmarCancelar(false)}>
+          <div className="lq-modal__caixa lq-vidro" onClick={(e) => e.stopPropagation()}>
+            <h2 id="lq-cancelar-titulo" className="lq-modal__titulo">
+              Cancelar o pedido <em className="lq-modal__codigo">{p.codigo}</em>?
+            </h2>
+            <p className="lq-modal__texto">{p.status === 'novo' ? 'Ele ainda não começou a ser feito.' : 'A equipe já começou a preparar. Tudo bem, a gente avisa no carrinho.'}</p>
+            <button type="button" className="lq-btn lq-btn--perigo" disabled={cancelando} onClick={cancelar}>
+              {cancelando ? 'Cancelando…' : 'Sim, cancelar'}
+            </button>
+            <button type="button" className="lq-link" disabled={cancelando} onClick={() => setConfirmarCancelar(false)}>
+              Não, manter o pedido
+            </button>
+          </div>
+        </div>
+      )}
       {erro && <p className="lq-erro">{erro}</p>}
     </main>
   )

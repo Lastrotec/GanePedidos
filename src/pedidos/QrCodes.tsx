@@ -9,6 +9,11 @@ import { Logo } from '../components/Logo'
 const SITE = (import.meta.env.VITE_SITE_URL as string | undefined)?.replace(/\/+$/, '') || 'https://pedidos.ganeeventos.com.br'
 
 type Modo = 'geral' | 'mesas'
+const CHAMADA = {
+  refresh: ['Peça sua Aroska', 'sem álcool, sem fila'],
+  chocolate: ['Monte seu copinho', 'no chocolate, sem fila'],
+  fondue: ['Peça seu fondue', 'no palito, sem fila'],
+} as const
 interface Cartao {
   mesa: number | null
   url: string
@@ -32,13 +37,17 @@ export function QrCodes() {
   const [modo, setModo] = useState<Modo>(params.get('modo') === 'mesas' ? 'mesas' : 'geral')
   const [qtd, setQtd] = useState(10)
   const [nomeEvento, setNomeEvento] = useState('')
+  const [tema, setTema] = useState<'refresh' | 'chocolate' | 'fondue'>('refresh')
   const [cartoes, setCartoes] = useState<Cartao[]>([])
 
   useEffect(() => {
     document.title = 'QR Codes · Ganê'
     fetch(`/api/fila${evento ? `?e=${encodeURIComponent(evento)}` : ''}`)
       .then((r) => r.json())
-      .then((d: { evento?: { nome: string } | null }) => setNomeEvento(d.evento?.nome ?? ''))
+      .then((d: { evento?: { nome: string; tema?: 'refresh' | 'chocolate' | 'fondue' } | null }) => {
+        setNomeEvento(d.evento?.nome ?? '')
+        if (d.evento?.tema) setTema(d.evento.tema)
+      })
       .catch(() => {})
   }, [evento])
 
@@ -105,9 +114,9 @@ export function QrCodes() {
           <figure key={c.mesa ?? 'geral'} className="qr-cartao">
             <Logo className="qr-cartao__logo" />
             <p className="qr-cartao__chamada">
-              Peça sua Aroska
+              {CHAMADA[tema][0]}
               <br />
-              sem álcool, sem fila
+              {CHAMADA[tema][1]}
             </p>
             <img src={c.img} alt={c.mesa ? `QR Code da mesa ${c.mesa}` : 'QR Code para fazer o pedido'} />
             <figcaption>

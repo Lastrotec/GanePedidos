@@ -2,7 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Logo } from '../components/Logo'
 import { api, ErroApi } from './api'
 import { prepararSom, tocarAviso } from './aviso'
-import { type Evento, type Pedido, type Produto, type StatusPedido } from './cardapio'
+import { chaveItens, type Evento, type LinhaPedido, type Pedido, type Produto, type StatusPedido } from './cardapio'
+
+/** Nome curto do item: a opção pronta, ou as escolhas principais ("Morango + Sprite"). */
+const tituloLinha = (l: LinhaPedido) => l.pronto ?? (l.detalhes.length ? l.detalhes.filter((d) => !d.startsWith('+')).join(' + ') || l.nome : l.nome)
 import { EditorCardapio } from './EditorCardapio'
 
 const CHAVE_PIN = 'gane:pin'
@@ -106,6 +109,7 @@ function Quadro({ pin, onSair }: { pin: string; onSair: () => void }) {
   const [painel, setPainel] = useState<'cardapio' | 'opcoes' | null>(null)
   const [coluna, setColuna] = useState<Coluna>('novo')
   const vistos = useRef<Set<string> | null>(null)
+  const vistosCancel = useRef<Set<string> | null>(null)
   const timerDesfazer = useRef(0)
   const trilho = useRef<HTMLDivElement>(null)
   const [, forcar] = useState(0)
@@ -142,6 +146,9 @@ function Quadro({ pin, onSair }: { pin: string; onSair: () => void }) {
         setNovos(new Set(chegaram.map((p) => p.id)))
         window.setTimeout(() => setNovos(new Set()), 4000)
       }
+      const cancelaram = r.pedidos.filter((p) => p.sobra === 'pendente' && vistosCancel.current && !vistosCancel.current.has(p.id))
+      if (cancelaram.length) tocarAviso(1)
+      vistosCancel.current = new Set(r.pedidos.filter((p) => p.sobra === 'pendente').map((p) => p.id))
       vistos.current = new Set(r.pedidos.map((p) => p.id))
     } catch (e) {
       if (e instanceof ErroApi && e.status === 401) onSair()
@@ -232,6 +239,34 @@ function Quadro({ pin, onSair }: { pin: string; onSair: () => void }) {
 
   const ativos = eventos.filter((e) => e.ativo)
 
+  // Cancelados pelo convidado depois de começar: garçom decide; reaproveitados viram sobra
+  const pendentes = pedidos.filter((p) => p.sobra === 'pendente')
+  const sobras = pedidos.filter((p) => p.sobra === 'sobra')
+  const sobraPara = (p: Pedido) => sobras.find((s) => chaveItens(s.itens) === chaveItens(p.itens))
+
+  const decidir = async (p: Pedido, sobra: 'sobra' | 'descartado') => {
+    versao.current++
+    setPedidos((l) => (sobra === 'descartado' ? l.filter((x) => x.id !== p.id) : l.map((x) => (x.id === p.id ? { ...x, sobra } : x))))
+    try {
+      await api.mudar(pin, p.id, { sobra })
+    } catch (e) {
+      setErro(e instanceof ErroApi ? e.message : 'Erro ao atualizar.')
+    }
+    versao.current++
+    void ler()
+  }
+  const usarSobra = async (p: Pedido, s: Pedido) => {
+    versao.current++
+    setPedidos((l) => l.filter((x) => x.id !== s.id).map((x) => (x.id === p.id ? { ...x, status: 'pronto', prontoEm: Date.now() } : x)))
+    try {
+      await api.mudar(pin, p.id, { usarSobra: s.id })
+    } catch (e) {
+      setErro(e instanceof ErroApi ? e.message : 'Erro ao usar a sobra.')
+    }
+    versao.current++
+    void ler()
+  }
+
   // Celular: as abas rolam o quadro até a coluna
   const irColuna = (c: Coluna) => {
     setColuna(c)
@@ -293,6 +328,42 @@ function Quadro({ pin, onSair }: { pin: string; onSair: () => void }) {
       {evento?.pausado && <div className="gc-aviso">Os convidados não conseguem pedir pelo QR agora. Toque em "Pausado" para voltar a receber.</div>}
       {erro && <div className="gc-aviso gc-aviso--erro">{erro}</div>}
 
+      {pendentes.length > 0 && (
+        <section className="gc-cancelados" aria-label="Cancelados pelo convidado">
+          {pendentes.map((p) => (
+            <div key={p.id} className="gc-cancelado">
+              <div className="gc-cancelado__txt">
+                <b>{p.codigo}</b>
+                <span>
+                  {p.nome} cancelou · {p.itens.map((l) => `${l.qtd}× ${tituloLinha(l)}`).join(', ')}
+                </span>
+              </div>
+              <div className="gc-cancelado__acoes">
+                <button type="button" className="gc-cancelado__sim" onClick={() => decidir(p, 'sobra')}>
+                  Reaproveitar
+                </button>
+                <button type="button" className="gc-cancelado__nao" onClick={() => decidir(p, 'descartado')}>
+                  Descartar
+                </button>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+      {sobras.length > 0 && (
+        <section className="gc-sobras" aria-label="Sobras para reaproveitar">
+          <strong>Sobras prontas</strong>
+          {sobras.map((s) => (
+            <span key={s.id} className="gc-sobra">
+              {s.itens.map((l) => `${l.qtd}× ${tituloLinha(l)}`).join(', ')}
+              <button type="button" aria-label="Descartar sobra" onClick={() => decidir(s, 'descartado')}>
+                ×
+              </button>
+            </span>
+          ))}
+        </section>
+      )}
+
       <nav className="gc-abas" aria-label="Colunas">
         {COLUNAS.map((c) => (
           <button key={c.id} type="button" className={`gc-aba gc-aba--${c.id}${coluna === c.id ? ' is-on' : ''}`} onClick={() => irColuna(c.id)}>
@@ -326,6 +397,8 @@ function Quadro({ pin, onSair }: { pin: string; onSair: () => void }) {
                   onVoltar={c.id !== 'novo' ? () => mover(p, c.id === 'pronto' ? 'preparando' : 'novo') : undefined}
                   onCancelar={() => confirm(`Cancelar o pedido ${p.codigo} de ${p.nome}?`) && mover(p, 'cancelado')}
                   onWhats={() => avisarWhats(p)}
+                  sobra={c.id !== 'pronto' ? sobraPara(p) : undefined}
+                  onUsarSobra={(s) => usarSobra(p, s)}
                 />
               ))}
             </div>
@@ -426,7 +499,11 @@ function Cartao({
   onVoltar,
   onCancelar,
   onWhats,
+  sobra,
+  onUsarSobra,
 }: {
+  sobra?: Pedido
+  onUsarSobra: (s: Pedido) => void
   p: Pedido
   col: (typeof COLUNAS)[number]
   novo: boolean
@@ -464,7 +541,7 @@ function Cartao({
               <span className="gc-itens__txt">
                 <strong>
                   {l.qtd > 1 && <em>{l.qtd}× </em>}
-                  {l.pronto ?? (l.detalhes.length ? l.detalhes.filter((d) => !d.startsWith('+')).join(' + ') || l.nome : l.nome)}
+                  {tituloLinha(l)}
                 </strong>
                 <small>{(l.pronto ? [l.nome, ...l.detalhes] : [l.detalhes.length ? l.nome : '', ...l.detalhes.filter((d) => d.startsWith('+'))]).filter(Boolean).join(' · ')}</small>
               </span>
@@ -482,6 +559,15 @@ function Cartao({
           </svg>
         </span>
       </button>
+
+      {sobra && (
+        <div className="gc-card__sobra">
+          <span>Tem um igual pronto na sobra</span>
+          <button type="button" onClick={() => onUsarSobra(sobra)}>
+            Usar a sobra
+          </button>
+        </div>
+      )}
 
       {col.id === 'pronto' && p.telefone && (
         <div className="gc-card__whats">

@@ -7,6 +7,7 @@
  *   PATCH ?id=...     garçom muda o status (PIN)    { status } ou { avisadoWhats: true }
  */
 import {
+  chaveItens,
   emAndamento,
   cardapioAtivo,
   gerarCodigo,
@@ -121,7 +122,7 @@ export async function GET(req: Request): Promise<Response> {
     if (!telefoneValido(t)) return erro('Confira seu WhatsApp com DDD.')
     const ev = await acharEvento(url.searchParams.get('e'))
     if (!ev) return json({ pedidos: [] })
-    const meus = (await store.ativos(ev.id)).filter((p) => p.telefone === t)
+    const meus = (await store.ativos(ev.id)).filter((p) => p.telefone === t && p.status !== 'cancelado')
     return json({ pedidos: meus.map((p) => ({ id: p.id, codigo: p.codigo, status: p.status })) })
   }
 
@@ -146,20 +147,65 @@ const PROXIMO: Record<StatusPedido, StatusPedido[]> = {
 export async function PATCH(req: Request): Promise<Response> {
   const bloqueio = semBanco()
   if (bloqueio) return bloqueio
-  if (!garcomAutorizado(req)) return erro('PIN inválido.', 401)
 
-  const id = new URL(req.url).searchParams.get('id')
-  const p = id ? await store.buscar(id) : null
-  if (!p) return erro('Pedido não encontrado.', 404)
-
-  let corpo: { status?: StatusPedido; avisadoWhats?: boolean }
+  let corpo: { status?: StatusPedido; avisadoWhats?: boolean; cancelar?: boolean; sobra?: 'sobra' | 'descartado'; usarSobra?: string }
   try {
     corpo = (await req.json()) as typeof corpo
   } catch {
     return erro('Pedido inválido.')
   }
+  const id = new URL(req.url).searchParams.get('id')
+  const p = id ? await store.buscar(id) : null
 
+  // Convidado cancela o próprio pedido (o id do pedido, longo e secreto, é a chave)
+  if (corpo.cancelar) {
+    if (!p) return erro('Pedido não encontrado.', 404)
+    if (p.status === 'cancelado') return json({ ok: true })
+    if (p.status === 'entregue') return erro('Este pedido já foi entregue.')
+    const antes = p.status
+    const comecou = antes !== 'novo'
+    p.status = 'cancelado'
+    // Já estava sendo feito: o garçom decide se reaproveita
+    p.sobra = comecou ? 'pendente' : 'cancelou'
+    if (!(await store.atualizar(p, comecou, antes))) return erro('O pedido acabou de mudar. Tente de novo.', 409)
+    return json({ ok: true })
+  }
+
+  if (!garcomAutorizado(req)) return erro('PIN inválido.', 401)
+  if (!p) return erro('Pedido não encontrado.', 404)
   const ativo = (st: StatusPedido) => emAndamento(st) || st === 'pronto'
+
+  // Garçom decide o que fazer com o que o convidado cancelou
+  if (corpo.sobra) {
+    if (p.sobra !== 'pendente' && !(p.sobra === 'sobra' && corpo.sobra === 'descartado')) return erro('Este pedido não está esperando decisão.')
+    const antes = p.sobra
+    p.sobra = corpo.sobra
+    if (!(await store.atualizar(p, corpo.sobra === 'sobra', 'cancelado', antes))) return erro('Outro aparelho já decidiu.', 409)
+    return json(p)
+  }
+
+  // Pedido novo igual a uma sobra: entrega a sobra e o pedido vai direto para Pronto
+  if (corpo.usarSobra) {
+    if (!emAndamento(p.status)) return erro('Este pedido já não está em preparo.')
+    const s = await store.buscar(corpo.usarSobra)
+    if (!s || s.sobra !== 'sobra' || s.evento !== p.evento) return erro('Essa sobra não está mais disponível.', 409)
+    if (chaveItens(s.itens) !== chaveItens(p.itens)) return erro('A sobra não é igual a este pedido.')
+    s.sobra = 'usado'
+    if (!(await store.atualizar(s, false, 'cancelado', 'sobra'))) return erro('Outro aparelho já usou essa sobra.', 409)
+    const antes = p.status
+    p.status = 'pronto'
+    p.prontoEm = Date.now()
+    if (!(await store.atualizar(p, true, antes))) {
+      s.sobra = 'sobra'
+      await store.atualizar(s, true)
+      return erro('Outro aparelho já mudou este pedido.', 409)
+    }
+    if (!p.avisadoWhats && (await avisarPronto(p))) {
+      p.avisadoWhats = true
+      await store.atualizar(p, true, 'pronto')
+    }
+    return json(p)
+  }
 
   if (corpo.avisadoWhats) {
     p.avisadoWhats = true
@@ -168,6 +214,7 @@ export async function PATCH(req: Request): Promise<Response> {
   }
   if (!corpo.status) return erro('Nada para mudar.')
   if (corpo.status === p.status) return json(p)
+  if (p.sobra) return erro('Pedido cancelado pelo convidado.')
   if (!PROXIMO[p.status].includes(corpo.status)) return erro('Mudança de status não permitida.')
 
   const antes = p.status

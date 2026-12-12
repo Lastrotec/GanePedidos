@@ -227,11 +227,16 @@ export const catalogoPadrao = (): Produto[] => [
 /* ------------------------------- Eventos -------------------------------- */
 
 /** Visual do evento: 'refresh' (tropical, Aroskas) ou 'chocolate' (animações chocolatudas). */
-export type Tema = 'refresh' | 'chocolate'
+export type Tema = 'refresh' | 'chocolate' | 'fondue'
 export const TEMAS: { id: Tema; nome: string; descricao: string }[] = [
-  { id: 'refresh', nome: 'Refresh', descricao: 'Tropical, para Aroskas e drinks' },
-  { id: 'chocolate', nome: 'Chocolate', descricao: 'Chocolate escorrendo, para cascatas e fondue' },
+  { id: 'refresh', nome: 'Refresh', descricao: 'Aroskas sem álcool e drinks' },
+  { id: 'chocolate', nome: 'Cascata', descricao: 'Copinho de frutas no chocolate' },
+  { id: 'fondue', nome: 'Fondue', descricao: 'Frutas no palito com chocolate' },
 ]
+/** Produto principal de cada modo: evento novo já nasce só com ele ligado. */
+export const PRODUTO_DO_TEMA: Record<Tema, string> = { refresh: 'aroska', chocolate: 'cascata', fondue: 'fondue' }
+/** Cascata e fondue usam o visual de chocolate. */
+export const visualDoTema = (t: Tema): 'refresh' | 'chocolate' => (t === 'refresh' ? 'refresh' : 'chocolate')
 
 /** O que a equipe personaliza na página do convidado, por evento. Vazio = texto padrão. */
 export interface PaginaEvento {
@@ -249,15 +254,37 @@ export interface PaginaEvento {
   cor?: string
 }
 
-export const paginaPadrao = (tema: Tema): Required<Omit<PaginaEvento, 'fundo' | 'cor'>> & { fundo: string; cor: string } => ({
-  titulo: tema === 'chocolate' ? 'Seu pedido,' : 'Sua Aroska,',
-  destaque: 'sem fila.',
-  texto: 'Monte pelo celular. Avisamos no seu WhatsApp quando estiver pronto.',
-  botao: 'Fazer meu pedido',
-  pronto: 'Mostre o código no carrinho da Ganê.',
-  fundo: tema === 'chocolate' ? '/images/fondue-800.webp' : '/images/drinks-800.webp',
-  cor: tema === 'chocolate' ? '#ecc097' : '#ffc978',
-})
+type PaginaCompleta = Required<Omit<PaginaEvento, 'fundo' | 'cor'>> & { fundo: string; cor: string }
+const PAGINAS: Record<Tema, PaginaCompleta> = {
+  refresh: {
+    titulo: 'Sua Aroska,',
+    destaque: 'sem fila.',
+    texto: 'Monte pelo celular. Avisamos no seu WhatsApp quando estiver pronto.',
+    botao: 'Fazer meu pedido',
+    pronto: 'Mostre o código no carrinho da Ganê.',
+    fundo: '/images/drinks-800.webp',
+    cor: '#ffc978',
+  },
+  chocolate: {
+    titulo: 'Seu copinho no chocolate,',
+    destaque: 'sem fila.',
+    texto: 'Escolha as frutas e o chocolate da cascata pelo celular. Avisamos no WhatsApp quando estiver pronto.',
+    botao: 'Montar meu copinho',
+    pronto: 'Retire seu copinho na cascata da Ganê.',
+    fundo: '/images/chocolate-pote.webp',
+    cor: '#ecc097',
+  },
+  fondue: {
+    titulo: 'Seu fondue,',
+    destaque: 'sem fila.',
+    texto: 'Frutas no palito com chocolate, do seu jeito. Avisamos no WhatsApp quando estiver pronto.',
+    botao: 'Quero meu fondue',
+    pronto: 'Retire seu palito no fondue da Ganê.',
+    fundo: '/images/fondue-800.webp',
+    cor: '#f2b37a',
+  },
+}
+export const paginaPadrao = (tema: Tema): PaginaCompleta => ({ ...(PAGINAS[tema] ?? PAGINAS.refresh) })
 
 export interface Evento {
   /** Usado no link do QR: /pedido?e=<id>&mesa=3 */
@@ -275,7 +302,11 @@ export interface Evento {
 export const EVENTO_PADRAO = 'padrao'
 
 export function novoEvento(id: string, nome: string, catalogo: Produto[], data?: string, tema: Tema = 'refresh'): Evento {
-  return { id, nome, tema, data, ativo: true, pausado: false, desligados: desligadosPadrao(catalogo) }
+  // Evento de Aroska já nasce sem cascata e fondue, e assim por diante (dá para ligar depois)
+  const foco = PRODUTO_DO_TEMA[tema]
+  const outros = Object.values(PRODUTO_DO_TEMA).filter((id) => id !== foco && catalogo.some((p) => p.id === id))
+  const desligados = [...new Set([...desligadosPadrao(catalogo), ...outros])]
+  return { id, nome, tema, data, ativo: true, pausado: false, desligados }
 }
 
 /** Chave de liga/desliga: 'aroska' (produto) ou 'aroska.fruta.morango' (opção). */
@@ -368,6 +399,22 @@ export interface LinhaPedido {
   visual?: Visual
 }
 
+/**
+ * Cancelamento pelo convidado:
+ *  cancelou   ainda não tinha começado (some da fila)
+ *  pendente   já estava em preparo/pronto: o garçom decide reaproveitar ou descartar
+ *  sobra      reaproveitado: fica disponível para um próximo pedido igual
+ *  descartado / usado   encerrado
+ */
+export type Sobra = 'cancelou' | 'pendente' | 'sobra' | 'descartado' | 'usado'
+
+/** Chave para comparar itens de pedidos (sobra x pedido novo). */
+export const chaveItens = (itens: LinhaPedido[]) =>
+  itens
+    .map((l) => `${l.produtoId}|${l.pronto ?? ''}|${l.detalhes.join(',')}|${l.qtd}`)
+    .sort()
+    .join('#')
+
 export interface Pedido {
   id: string
   /** Código de 3 letras mostrado ao convidado e ao garçom. */
@@ -382,6 +429,7 @@ export interface Pedido {
   criadoEm: number
   prontoEm?: number
   avisadoWhats?: boolean
+  sobra?: Sobra
 }
 
 /** Resposta pública para o convidado acompanhar o pedido. */

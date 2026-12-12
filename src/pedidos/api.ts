@@ -32,13 +32,14 @@ export const api = {
   criar: (dados: { e?: string | null; nome: string; telefone: string; mesa: string; itens: ItemEnviado[] }) =>
     chamar<{ id: string; codigo: string }>('/api/pedidos', { method: 'POST', body: JSON.stringify(dados) }),
   status: (id: string) => chamar<StatusPublico>(`/api/pedidos?id=${encodeURIComponent(id)}`),
+  cancelar: (id: string) => chamar<{ ok: true }>(`/api/pedidos?id=${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ cancelar: true }) }),
   meusPedidos: (tel: string, e?: string | null) =>
     chamar<{ pedidos: { id: string; codigo: string; status: StatusPedido }[] }>(`/api/pedidos?tel=${encodeURIComponent(tel)}&${q(e)}`),
 
   // Garçom
   listar: (pin: string, e?: string | null) =>
     chamar<{ pedidos: Pedido[]; evento: Evento; whatsAutomatico: boolean }>(`/api/pedidos?${q(e)}`, undefined, pin),
-  mudar: (pin: string, id: string, corpo: { status?: StatusPedido; avisadoWhats?: boolean }) =>
+  mudar: (pin: string, id: string, corpo: { status?: StatusPedido; avisadoWhats?: boolean; sobra?: 'sobra' | 'descartado'; usarSobra?: string }) =>
     chamar<Pedido>(`/api/pedidos?id=${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(corpo) }, pin),
   fila_: (pin: string, corpo: { e: string; pausado?: boolean; encerrar?: boolean; desligados?: string[] }) =>
     chamar<{ evento: Evento }>('/api/fila', { method: 'POST', body: JSON.stringify(corpo) }, pin),
