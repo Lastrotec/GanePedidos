@@ -36,13 +36,13 @@ Depois:
 
 Já criados pela API da YCloud (dezembro de 2026). Ficam em **WhatsApp > Templates**. Categoria **Utility**, sem cabeçalho, rodapé ou botões.
 
-**`pedido_pronto_retirada`** (retirada no balcão)
+**`pedido_pronto_balcao`** (retirada no balcão)
 ```
-Atualização do pedido {{1}}: {{2}}, seu pedido de {{3}} está pronto para retirada. Apresente o código no balcão da Ganê.
+Atualização do pedido {{1}}: {{2}}, seu pedido de {{3}} já está pronto para retirada. Apresente o código no balcão da Ganê.
 ```
 Em inglês (mesmo modelo, idioma `en`):
 ```
-Order update {{1}}: {{2}}, your order of {{3}} is ready for pickup. Show the code at the Ganê counter.
+Order update {{1}}: {{2}}, your order of {{3}} is now ready for pickup. Show the code at the Ganê counter.
 ```
 {{1}} código · {{2}} nome · {{3}} o que pediu. Exemplos: `VWQ`, `Marina`, `Copinho de frutas (Morango e Uva)`.
 

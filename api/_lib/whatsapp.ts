@@ -2,8 +2,8 @@
  * Avisos automáticos pelo WhatsApp (API oficial da Meta, Cloud API).
  *
  * Uma mensagem por pedido (cada uma tem custo), só quando fica pronto:
- *  1. Retirada no balcão → modelo WHATSAPP_TEMPLATE (padrão: pedido_pronto_retirada)
- *     "Atualização do pedido {{1}}: {{2}}, seu pedido de {{3}} está pronto para retirada. Apresente o código no balcão da Ganê."
+ *  1. Retirada no balcão → modelo WHATSAPP_TEMPLATE (padrão: pedido_pronto_balcao)
+ *     "Atualização do pedido {{1}}: {{2}}, seu pedido de {{3}} já está pronto para retirada. Apresente o código no balcão da Ganê."
  *     {{1}} código · {{2}} nome · {{3}} o que pediu
  *  2. Garçom leva na mesa → modelo WHATSAPP_TEMPLATE_MESA (padrão: pedido_mesa_garcom)
  *     "Atualização do pedido {{1}}: {{2}}, seu pedido de {{3}} está pronto e o garçom vai levar até a mesa {{4}}. Não precisa ir ao balcão."
@@ -39,7 +39,7 @@ const digitos = (process.env.WHATSAPP_NUMERO ?? '').replace(/\D/g, '')
 // Aceita com ou sem o 55 do Brasil: "(71) 98207-5647" vira 5571982075647
 const NUMERO = digitos.length === 10 || digitos.length === 11 ? `55${digitos}` : digitos
 const PELA_YCLOUD = Boolean(YCLOUD_KEY && NUMERO)
-const MODELO_PRONTO = process.env.WHATSAPP_TEMPLATE || 'pedido_pronto_retirada'
+const MODELO_PRONTO = process.env.WHATSAPP_TEMPLATE || 'pedido_pronto_balcao'
 const MODELO_MESA = process.env.WHATSAPP_TEMPLATE_MESA || 'pedido_mesa_garcom'
 /** Código do idioma da versão em inglês do modelo: "en" (Inglês) ou "en_US" (Inglês EUA). */
 const IDIOMA_EN = process.env.WHATSAPP_IDIOMA_EN || 'en'
