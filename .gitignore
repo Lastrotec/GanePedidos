@@ -3,3 +3,6 @@ dist
 .vercel
 .env
 .env*.local
+
+# Pacotes para download (o conteúdo já está versionado nas pastas)
+marketing/**/*.zip
