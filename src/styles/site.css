@@ -874,14 +874,11 @@ a.pill:hover {
   opacity: 1;
   transform: none;
 }
-/* Instagram: bola menor, acima do WhatsApp, com o degradê da marca */
+/* Instagram: mesmo tamanho do WhatsApp, acima dele, com o degradê da marca */
 .whats-fixo--insta {
-  margin-right: 5px;
   animation-delay: 1.05s;
 }
 .whats-fixo--insta .whats-fixo__bola {
-  width: 48px;
-  height: 48px;
   background: radial-gradient(circle at 30% 107%, #fdd56e 0%, #fdc35a 8%, #f4743d 40%, #d92e7f 62%, #8a3ab9 95%);
   box-shadow:
     0 12px 26px -12px rgba(150, 40, 110, 0.55),

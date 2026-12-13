@@ -44,7 +44,7 @@ export function WhatsFlutuante() {
         <a className="whats-fixo whats-fixo--insta" href={instagram} target="_blank" rel="noopener noreferrer" aria-label={`Instagram ${site.contacts.instagramUsuario}`}>
           <span className="whats-fixo__rotulo">{site.contacts.instagramUsuario}</span>
           <span className="whats-fixo__bola">
-            <IconeInstagram size={22} />
+            <IconeInstagram size={27} />
           </span>
         </a>
       )}
