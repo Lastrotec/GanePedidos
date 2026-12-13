@@ -42,9 +42,9 @@ export const site = {
   },
 
   seo: {
-    title: 'Ganê — Experiências gastronômicas para eventos em Salvador | Em breve',
+    title: 'Ganê | Carrinhos gastronômicos para eventos em Salvador',
     description:
-      'Carrinhos gastronômicos para eventos em Salvador: drinks sem álcool e tropicais, fondue, cascatas de chocolate e mais.',
+      'Carrinho de fondue, cascata de chocolate, copinho de frutas e Aroska sem álcool para casamentos, aniversários e eventos em Salvador, Bahia.',
   },
 
   hero: {
@@ -166,8 +166,8 @@ export const siteEn: typeof site = {
     whatsapp: 'https://wa.me/5571982075647?text=' + encodeURIComponent("Hi! I found Ganê's website and would like to know more for my event."),
   },
   seo: {
-    title: 'Ganê — Food experiences for events in Salvador, Brazil | Coming soon',
-    description: 'Food carts for events in Salvador, Brazil: alcohol-free tropical drinks, fondue, chocolate fountains and more.',
+    title: 'Ganê | Food carts for events in Salvador, Brazil',
+    description: 'Fondue, chocolate fountain, fruit cups and alcohol-free Aroska carts for weddings, birthdays and events in Salvador, Brazil.',
   },
   hero: {
     ...site.hero,
