@@ -29,8 +29,8 @@ export const site = {
   name: 'Ganê',
   city: 'Salvador',
   state: 'BA',
-  status: 'coming-soon' as LaunchStatus,
-  statusLabel: 'Em breve',
+  status: 'launched' as LaunchStatus,
+  statusLabel: 'Eventos',
 
   contacts: {
     /** URL completa, ex.: 'https://www.instagram.com/perfil-real'. Vazio = oculto. */
@@ -60,14 +60,14 @@ export const site = {
 
   about: {
     label: 'Sobre',
-    titleLines: ['Mais do que doces.', 'Momentos para lembrar.'],
+    titleLines: ['Feita para eventos.', 'Pensada para encantar.'],
     paragraphs: [
-      'A Ganê nasce para levar sabor, encanto e uma experiência especial a cada celebração.',
-      'Nossa proposta combina apresentação, cuidado e experiências gastronômicas que tornam cada encontro ainda mais gostoso.',
+      'A Ganê leva carrinhos gastronômicos para casamentos, aniversários, formaturas e eventos corporativos em Salvador.',
+      'Aroska sem álcool, copinho de frutas e fondue no palito, com apresentação caprichada e pedido pelo celular, sem fila.',
     ],
     photo: {
-      src: unsplash('1630953900113-ab915924aab2', 1200),
-      alt: 'Docinhos de chocolate em forminhas',
+      src: '/images/gane-evento.webp',
+      alt: 'Carrinho da Ganê com fondue e frutas em um evento, com convidados ao fundo',
     } as Photo,
   },
 
@@ -124,7 +124,7 @@ export const site = {
   salvador: {
     label: 'Salvador · Bahia',
     title: 'Feito para celebrar em Salvador.',
-    text: 'A Ganê está chegando para levar experiências gastronômicas aos eventos de Salvador, Bahia.',
+    text: 'A Ganê leva experiências gastronômicas aos eventos de Salvador, Bahia.',
     photo: {
       src: unsplash('1787156154351-70adc350fcac', 1400),
       alt: 'Rua de paralelepípedos do Pelourinho, em Salvador',
@@ -139,10 +139,10 @@ export const site = {
   welcomeBackTitle: 'Oba, voltou! 😍',
 
   comingSoon: {
-    titleLines: ['Algo delicioso', 'está chegando.'],
-    signature: 'Em breve em Salvador',
-    instagramCta: 'Acompanhe no Instagram',
-    whatsappCta: 'Chamar no WhatsApp',
+    titleLines: ['Transforme', 'o seu evento', 'com a Ganê.'],
+    signature: 'Orçamento sem compromisso',
+    instagramCta: 'Siga no Instagram',
+    whatsappCta: 'Orçamento no WhatsApp',
   },
 }
 
@@ -160,7 +160,7 @@ export function safeUrl(url: string | null | undefined): string | null {
 /** O mesmo site em inglês (fotos e contatos iguais, só muda o texto). */
 export const siteEn: typeof site = {
   ...site,
-  statusLabel: 'Coming soon',
+  statusLabel: 'Events',
   contacts: {
     ...site.contacts,
     whatsapp: 'https://wa.me/5571982075647?text=' + encodeURIComponent("Hi! I found Ganê's website and would like to know more for my event."),
@@ -180,12 +180,12 @@ export const siteEn: typeof site = {
   about: {
     ...site.about,
     label: 'About',
-    titleLines: ['More than sweets.', 'Moments to remember.'],
+    titleLines: ['Made for events.', 'Designed to delight.'],
     paragraphs: [
-      'Ganê was born to bring flavor, charm and a special experience to every celebration.',
-      'We combine presentation, care and food experiences that make every gathering even more delicious.',
+      'Ganê brings food carts to weddings, birthdays, graduations and corporate events in Salvador.',
+      'Alcohol-free Aroska, fruit cups and fondue on a stick, beautifully served and ordered by phone, with no line.',
     ],
-    photo: { ...site.about.photo, alt: 'Chocolate bonbons in paper cups' },
+    photo: { ...site.about.photo, alt: 'Ganê cart with fondue and fruit at an event, with guests in the background' },
   },
   experiences: {
     label: 'Experiences',
@@ -229,15 +229,15 @@ export const siteEn: typeof site = {
     ...site.salvador,
     label: 'Salvador · Bahia',
     title: 'Made to celebrate in Salvador.',
-    text: 'Ganê is coming to bring food experiences to events in Salvador, Bahia, Brazil.',
+    text: 'Ganê brings food experiences to events in Salvador, Bahia, Brazil.',
     photo: { ...site.salvador.photo, alt: 'Cobblestone street in Pelourinho, Salvador' },
   },
   awayTitles: ['Come back!', 'Something is waiting for you…', 'You will not regret it'],
   welcomeBackTitle: 'Yay, you are back!',
   comingSoon: {
-    titleLines: ['Something delicious', 'is on its way.'],
-    signature: 'Coming soon to Salvador',
+    titleLines: ['Transform', 'your event', 'with Ganê.'],
+    signature: 'Free, no-obligation quote',
     instagramCta: 'Follow us on Instagram',
-    whatsappCta: 'Message us on WhatsApp',
+    whatsappCta: 'Quote on WhatsApp',
   },
 }

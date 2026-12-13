@@ -689,6 +689,10 @@ a.pill:hover {
   letter-spacing: -0.05em;
   color: var(--white);
 }
+/* O espaçamento negativo empurra a última letra para fora da máscara */
+.soon__title .mask {
+  padding-inline: 0.06em;
+}
 
 /* Rodapé */
 .footer {

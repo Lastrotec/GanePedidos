@@ -78,7 +78,7 @@ export function Hero() {
           </figcaption>
         </figure>
       </div>
-      <ul className="hero__strip" data-hero-in aria-label={!en ? 'O que a Ganê vai oferecer' : 'What Ganê will offer'}>
+      <ul className="hero__strip" data-hero-in aria-label={!en ? 'O que a Ganê oferece' : 'What Ganê offers'}>
         {experiences.items.map((e) => (
           <li key={e.id}>{e.title}</li>
         ))}

@@ -211,16 +211,16 @@ export function ComingSoon() {
         <h2 id="soon-title" className="soon__title">
           <Lines lines={comingSoon.titleLines} accentLast />
         </h2>
-        {instagram && (
-          <a className="btn btn--caramel" href={instagram} target="_blank" rel="noopener noreferrer" data-reveal>
-            <IconeInstagram />
-            {comingSoon.instagramCta}
-          </a>
-        )}
         {whatsapp && (
           <a className="btn btn--caramel" href={whatsapp} target="_blank" rel="noopener noreferrer" data-reveal>
             <IconeWhatsApp />
             {comingSoon.whatsappCta}
+          </a>
+        )}
+        {instagram && (
+          <a className="btn btn--caramel" href={instagram} target="_blank" rel="noopener noreferrer" data-reveal>
+            <IconeInstagram />
+            {comingSoon.instagramCta}
           </a>
         )}
       </div>

@@ -59,7 +59,7 @@ pelo endereço final, por exemplo `https://gane.com.br/og-image.png`, e adicione
 ## Estrutura
 
 - `src/config/site.ts`: conteúdo e contatos editáveis
-- `src/components/`: `LiquidIntro` (abertura), `Hero`, `Header`, `Logo` e `Sections` (Sobre, Experiências, Eventos, Salvador, Em breve, Rodapé)
+- `src/components/`: `LiquidIntro` (abertura), `Hero`, `Header`, `Logo` e `Sections` (Sobre, Experiências, Eventos, Salvador, Chamada final, Rodapé)
 - `src/styles/`: `global.css` (cores e fontes da marca) e `site.css` (layout)
 - `src/motion/`: GSAP, preferências de movimento e animações de entrada
 - `public/`: favicon, ícone Apple, imagem de compartilhamento (`og-image.png`)
