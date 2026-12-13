@@ -34,49 +34,36 @@ Depois:
 
 ## Passo 3. Criar os modelos de mensagem
 
-No painel da YCloud, abra **WhatsApp → Templates → Create**. Pode ser também no Gerenciador do WhatsApp da Meta: os dois mostram os mesmos modelos.
+Já criados pela API da YCloud (dezembro de 2026). Ficam em **WhatsApp > Templates**. Categoria **Utility**, sem cabeçalho, rodapé ou botões.
 
-Para cada modelo:
-- **Categoria:** **Utility** (Utilidade);
-- **Idioma:** **Portuguese (BR)**;
-- **Nome:** exatamente como abaixo;
-- **Corpo:** o texto, com as variáveis `{{1}}`, `{{2}}`, `{{3}}`. Se pedir o tipo, escolha **Number** (Número);
-- sem cabeçalho, sem rodapé e sem botões.
+**`pedido_pronto_retirada`** (retirada no balcão)
+```
+Atualização do pedido {{1}}: {{2}}, seu pedido de {{3}} está pronto para retirada. Apresente o código no balcão da Ganê.
+```
+Em inglês (mesmo modelo, idioma `en`):
+```
+Order update {{1}}: {{2}}, your order of {{3}} is ready for pickup. Show the code at the Ganê counter.
+```
+{{1}} código · {{2}} nome · {{3}} o que pediu. Exemplos: `VWQ`, `Marina`, `Copinho de frutas (Morango e Uva)`.
 
-**`pedido_pronto`**
+**`pedido_mesa_garcom`** (quando o garçom leva na mesa)
 ```
-Olá, *{{1}}*!
-Seu pedido de *{{2}}* está pronto para retirada.
-Código do pedido: *{{3}}*. Apresente no balcão da Ganê.
+Atualização do pedido {{1}}: {{2}}, seu pedido de {{3}} está pronto e o garçom vai levar até a mesa {{4}}. Não precisa ir ao balcão.
 ```
-Exemplos: {{1}} = `Marina`, {{2}} = `Copinho de frutas (Morango e Uva)`, {{3}} = `VWQ`
-
-Não use "álcool" nem nome de drink nos exemplos: a Meta enquadra como venda de bebida alcoólica (política de comércio) e recusa. Não use a palavra "carrinho": a Meta lê como carrinho de compras e recusa como propaganda (INCORRECT_CATEGORY). O negrito sai dos asteriscos: selecione a variável e toque no **B** do editor (ou digite os `*` em volta).
-
-**`pedido_na_mesa`** (só se for usar a opção "Garçom leva na mesa")
+Em inglês:
 ```
-Olá, *{{1}}*! Seu pedido de *{{2}}* está pronto e o garçom vai levar até a mesa {{3}}.
-```
-Exemplos: {{1}} = `Marina`, {{2}} = `Copinho de frutas (Morango e Uva)`, {{3}} = `4`
-
-**Versão em inglês** (para quem escolhe EN na página de pedidos): no mesmo modelo, use **+ Adicionar idioma**, escolha **Inglês** (English) e cole. Não use "Tradução com IA", que gasta créditos.
-
-`pedido_pronto` em inglês:
-```
-Hi *{{1}}*!
-Your order of *{{2}}* is ready for pickup.
-Order code: *{{3}}*. Show it at the Ganê counter.
-```
-Examples: {{1}} = `Marina`, {{2}} = `Fruit cup (Strawberry and Grape)`, {{3}} = `VWQ`
-
-`pedido_na_mesa` em inglês (se usar a mesa):
-```
-Hi *{{1}}*! Your order of *{{2}}* is ready and a waiter will bring it to table {{3}}.
+Order update {{1}}: {{2}}, your order of {{3}} is ready and a waiter will bring it to table {{4}}. No need to go to the counter.
 ```
 
-Sem a versão em inglês aprovada, o convidado que pediu em inglês recebe a mensagem em português. Se o painel só oferecer "Inglês (EUA)", escolha esse e coloque na Vercel a variável `WHATSAPP_IDIOMA_EN` = `en_US`.
+O que a Meta recusou nos testes (para não repetir):
+- **negrito** (`*{{1}}*`): toda versão com negrito foi recusada na hora como propaganda (INCORRECT_CATEGORY);
+- começar com "Olá, {{1}}! Seu pedido de {{2}}...": recusado como propaganda;
+- "álcool" ou nome de drink nos exemplos: recusado pela política de comércio (bebida alcoólica);
+- "carrinho": lido como carrinho de compras;
+- variável no começo ou no fim do texto (nem antes do ponto final): erro de formato;
+- texto igual ao de outro modelo da conta: recusado como duplicado.
 
-Espere aparecerem como **Approved** (Aprovado). Leva de minutos a algumas horas.
+Sem a versão em inglês aprovada, o convidado que pediu em inglês recebe em português. Para usar outros nomes de modelo, coloque na Vercel `WHATSAPP_TEMPLATE` e `WHATSAPP_TEMPLATE_MESA`.
 
 ## Passo 4. Forma de pagamento das mensagens
 
@@ -97,7 +84,7 @@ As tarifas da Meta passam a ser cobradas pela YCloud. Se o painel pedir, cadastr
    - **Environments:** Production e Preview
 3. Adicione a segunda:
    - **Key:** `WHATSAPP_NUMERO`
-   - **Value:** `5571982075647`
+   - **Value:** `557182075647` (exatamente como a YCloud mostra o número: sem o 9)
 4. **Save** e me avise. Eu publico de novo para ativar.
 
 ## Passo 7. Testar

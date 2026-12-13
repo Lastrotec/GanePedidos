@@ -2,19 +2,21 @@
  * Avisos automáticos pelo WhatsApp (API oficial da Meta, Cloud API).
  *
  * Uma mensagem por pedido (cada uma tem custo), só quando fica pronto:
- *  1. Retirada no balcão → modelo WHATSAPP_TEMPLATE (padrão: pedido_pronto)
- *     "Olá, *{{1}}*! Seu pedido de *{{2}}* está pronto para retirada. Código do pedido: *{{3}}*. Apresente no balcão da Ganê."
- *     {{1}} nome · {{2}} o que pediu · {{3}} código
- *  2. Garçom leva na mesa → modelo WHATSAPP_TEMPLATE_MESA (padrão: pedido_na_mesa)
- *     "Olá, *{{1}}*! Seu pedido de *{{2}}* está pronto e o garçom vai levar até a mesa {{3}}."
- *     {{1}} nome · {{2}} o que pediu · {{3}} mesa
+ *  1. Retirada no balcão → modelo WHATSAPP_TEMPLATE (padrão: pedido_pronto_retirada)
+ *     "Atualização do pedido {{1}}: {{2}}, seu pedido de {{3}} está pronto para retirada. Apresente o código no balcão da Ganê."
+ *     {{1}} código · {{2}} nome · {{3}} o que pediu
+ *  2. Garçom leva na mesa → modelo WHATSAPP_TEMPLATE_MESA (padrão: pedido_mesa_garcom)
+ *     "Atualização do pedido {{1}}: {{2}}, seu pedido de {{3}} está pronto e o garçom vai levar até a mesa {{4}}. Não precisa ir ao balcão."
+ *     {{1}} código · {{2}} nome · {{3}} o que pediu · {{4}} mesa
+ *  Sem negrito: a Meta recusava como propaganda (INCORRECT_CATEGORY) toda versão com *negrito*
+ *  ou começando com "Olá, nome! Seu pedido de..."
  *
  * Dois jeitos de enviar (Vercel → Settings → Environment Variables):
  *
  *   A) Pela YCloud, parceira oficial da Meta, com o número ainda no aplicativo WhatsApp Business
  *      ("coexistência": a equipe continua respondendo pelo celular). Passo a passo: docs/WHATSAPP-YCLOUD.md
  *        YCLOUD_API_KEY     chave da API da YCloud
- *        WHATSAPP_NUMERO    número da Ganê com DDD, ex.: 5571982075647
+ *        WHATSAPP_NUMERO    número da Ganê exatamente como está na YCloud: 557182075647 (registrado sem o 9)
  *
  *   B) Direto pela Meta (Cloud API), com o número fora do aplicativo
  *        WHATSAPP_TOKEN     token permanente do app da Meta
@@ -37,8 +39,8 @@ const digitos = (process.env.WHATSAPP_NUMERO ?? '').replace(/\D/g, '')
 // Aceita com ou sem o 55 do Brasil: "(71) 98207-5647" vira 5571982075647
 const NUMERO = digitos.length === 10 || digitos.length === 11 ? `55${digitos}` : digitos
 const PELA_YCLOUD = Boolean(YCLOUD_KEY && NUMERO)
-const MODELO_PRONTO = process.env.WHATSAPP_TEMPLATE || 'pedido_pronto'
-const MODELO_MESA = process.env.WHATSAPP_TEMPLATE_MESA || 'pedido_na_mesa'
+const MODELO_PRONTO = process.env.WHATSAPP_TEMPLATE || 'pedido_pronto_retirada'
+const MODELO_MESA = process.env.WHATSAPP_TEMPLATE_MESA || 'pedido_mesa_garcom'
 /** Código do idioma da versão em inglês do modelo: "en" (Inglês) ou "en_US" (Inglês EUA). */
 const IDIOMA_EN = process.env.WHATSAPP_IDIOMA_EN || 'en'
 
@@ -123,16 +125,16 @@ const EXEMPLO_EN = 'Fruit cup (Strawberry and Grape)'
 
 /** Teste pelo /admin: manda um modelo com dados de exemplo e diz o que a Meta respondeu. */
 export function testarWhats(telefone: string, tipo: 'pronto' | 'mesa' | 'pronto-en'): Promise<Resultado> {
-  if (tipo === 'mesa') return mandar(telefone, MODELO_MESA, ['Teste', EXEMPLO, '4'])
-  if (tipo === 'pronto-en') return mandar(telefone, MODELO_PRONTO, ['Test', EXEMPLO_EN, 'ABC'], IDIOMA_EN)
-  return mandar(telefone, MODELO_PRONTO, ['Teste', EXEMPLO, 'ABC'])
+  if (tipo === 'mesa') return mandar(telefone, MODELO_MESA, ['ABC', 'Teste', EXEMPLO, '4'])
+  if (tipo === 'pronto-en') return mandar(telefone, MODELO_PRONTO, ['ABC', 'Test', EXEMPLO_EN], IDIOMA_EN)
+  return mandar(telefone, MODELO_PRONTO, ['ABC', 'Teste', EXEMPLO])
 }
 
 export async function avisarPronto(p: Pedido, naMesa = false): Promise<boolean> {
   if (!whatsAutomatico || !p.telefone) return false
   const nome = p.nome.split(' ')[0]
-  const final = naMesa ? p.mesa : p.codigo
   const modelo = naMesa ? MODELO_MESA : MODELO_PRONTO
-  const en = p.idioma === 'en' ? [nome, descreverParaAviso(p.itens, 'en'), final] : null
-  return (await mandarNoIdioma(p.telefone, modelo, [nome, descreverParaAviso(p.itens), final], en)).ok
+  const params = (pedido: string) => (naMesa ? [p.codigo, nome, pedido, p.mesa] : [p.codigo, nome, pedido])
+  const en = p.idioma === 'en' ? params(descreverParaAviso(p.itens, 'en')) : null
+  return (await mandarNoIdioma(p.telefone, modelo, params(descreverParaAviso(p.itens)), en)).ok
 }
