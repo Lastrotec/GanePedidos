@@ -53,8 +53,8 @@ export const site = {
     text: 'Drinks sem álcool e tropicais, fondue, cascatas de chocolate e muito mais para a sua festa.',
     cta: 'Conheça a Ganê',
     photo: {
-      src: '/images/carrinho-gane.webp',
-      alt: 'Carrinho da Ganê com cascata de chocolate, morangos, uvas e marshmallows em uma festa à noite',
+      src: '/images/carrinho-gane-dia.webp',
+      alt: 'Carrinho da Ganê com cascata de chocolate, morangos, uvas, marshmallows e palitos, sob um ombrelone branco',
     } as Photo,
   },
 
@@ -175,7 +175,7 @@ export const siteEn: typeof site = {
     titleLines: ['Moments', 'overflowing', 'with flavor.'],
     text: 'Alcohol-free tropical drinks, fondue, chocolate fountains and much more for your party.',
     cta: 'Meet Ganê',
-    photo: { ...site.hero.photo, alt: 'Ganê cart with a chocolate fountain, strawberries, grapes and marshmallows at a night party' },
+    photo: { ...site.hero.photo, alt: 'Ganê cart with a chocolate fountain, strawberries, grapes, marshmallows and skewers under a white umbrella' },
   },
   about: {
     ...site.about,

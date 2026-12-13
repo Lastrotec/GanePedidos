@@ -355,8 +355,8 @@ a.pill:hover {
     pointer-events: none;
   }
   .hero__photo img {
-    /* Foto deitada: no celular, centra no carrinho (cascata e frutas) */
-    object-position: 52% 30%;
+    /* No celular, centra na cascata e nas frutas */
+    object-position: 55% 30%;
   }
   .tag {
     top: calc(86px + env(safe-area-inset-top));
