@@ -53,8 +53,8 @@ export const site = {
     text: 'Drinks sem álcool e tropicais, fondue, cascatas de chocolate e muito mais para a sua festa.',
     cta: 'Conheça a Ganê',
     photo: {
-      src: '/images/carrinho-1-1400.webp',
-      alt: 'Carrinho Ganê com cascata de chocolate, docinhos e frutas sob um ombrelone branco',
+      src: '/images/carrinho-gane.webp',
+      alt: 'Carrinho da Ganê com cascata de chocolate, morangos, uvas e marshmallows em uma festa à noite',
     } as Photo,
   },
 
@@ -85,7 +85,7 @@ export const site = {
         id: 'carrinhos',
         title: 'Carrinhos gastronômicos',
         description: 'Serve de tudo: doces, drinks, fondue e mais.',
-        photo: { src: '/images/carrinho-2-800.webp', alt: 'Carrinho gastronômico Ganê montado em um jardim' },
+        photo: { src: '/images/carrinho-gane-card.webp', alt: 'Carrinho da Ganê com cascata de chocolate e frutas, iluminado, em um evento' },
       },
       {
         id: 'drinks',
@@ -175,7 +175,7 @@ export const siteEn: typeof site = {
     titleLines: ['Moments', 'overflowing', 'with flavor.'],
     text: 'Alcohol-free tropical drinks, fondue, chocolate fountains and much more for your party.',
     cta: 'Meet Ganê',
-    photo: { ...site.hero.photo, alt: 'Ganê cart with a chocolate fountain, sweets and fruit under a white umbrella' },
+    photo: { ...site.hero.photo, alt: 'Ganê cart with a chocolate fountain, strawberries, grapes and marshmallows at a night party' },
   },
   about: {
     ...site.about,
@@ -201,7 +201,7 @@ export const siteEn: typeof site = {
         id: 'carrinhos',
         title: 'Food carts',
         description: 'Serving it all: sweets, drinks, fondue and more.',
-        photo: { src: '/images/carrinho-2-800.webp', alt: 'Ganê food cart set up in a garden' },
+        photo: { src: '/images/carrinho-gane-card.webp', alt: 'Ganê cart with a chocolate fountain and fruit, lit up at an event' },
       },
       {
         id: 'drinks',
