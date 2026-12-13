@@ -486,7 +486,7 @@ a.pill:hover {
   gap: 48px;
 }
 .about__photo {
-  aspect-ratio: 4 / 5;
+  aspect-ratio: 4 / 3;
 }
 @media (min-width: 900px) {
   .about__grid {
