@@ -6,3 +6,4 @@ dist
 
 # Pacotes para download (o conteúdo já está versionado nas pastas)
 marketing/**/*.zip
+*.tsbuildinfo
