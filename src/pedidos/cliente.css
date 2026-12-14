@@ -27,6 +27,9 @@
 .lq--chocolate {
   --acento: #ecc097;
 }
+/* Fundo escuro também no html: no iPhone as barras do Safari e o
+   efeito de puxar a página ficam da mesma cor da página. */
+html[data-tema],
 html[data-tema] body {
   background: #241a14;
 }

@@ -114,7 +114,7 @@ export function Convidado() {
   const pagina = useMemo(() => paginaNoIdioma(modo, fila?.evento?.pagina, idioma), [modo, fila?.evento?.pagina, idioma])
   useEffect(() => {
     document.documentElement.dataset.tema = tema
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#0c0a09')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#241a14')
   }, [tema])
 
   const acompanhar = (id: string) => {
