@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Logo } from '../components/Logo'
 import { api, ErroApi } from './api'
 import { InstalarApp } from './Instalar'
-import { gruposAroska, mascaraTelefone, paginaPadrao, paginaPadraoEn, slug, TEMAS, type Efeito, type Evento, type Grupo, type Opcao, type PaginaEvento, type Pedido, type Produto, type Pronto, type Tema, type TipoGrupo } from './cardapio'
+import { gruposAroska, mascaraTelefone, paginaPadrao, paginaPadraoEn, slug, TEMAS, temasDoEvento, type Efeito, type Evento, type Grupo, type Opcao, type PaginaEvento, type Pedido, type Produto, type Pronto, type Tema, type TipoGrupo } from './cardapio'
 import { EditorCardapio } from './EditorCardapio'
 import { Entrar } from './Garcom'
 
@@ -85,10 +85,10 @@ interface Comum {
 /* -------------------------------- Eventos -------------------------------- */
 
 function Eventos({ pin, eventos, catalogo, setEventos, avisar, falha }: Comum & { eventos: Evento[]; catalogo: Produto[]; setEventos: (e: Evento[]) => void }) {
-  const [novo, setNovo] = useState({ nome: '', data: '', tema: 'refresh' as Tema })
+  const [novo, setNovo] = useState({ nome: '', data: '', temas: ['refresh'] as Tema[] })
   const [aberto, setAberto] = useState<string | null>(null)
 
-  const salvar = async (ev: Partial<Evento>) => {
+  const salvar = async (ev: Partial<Evento> & { temas?: Tema[] }) => {
     try {
       const r = await api.salvarEvento(pin, ev)
       setEventos(r.eventos)
@@ -105,8 +105,8 @@ function Eventos({ pin, eventos, catalogo, setEventos, avisar, falha }: Comum & 
         className="gc-bloco gc-novo-evento"
         onSubmit={async (e) => {
           e.preventDefault()
-          if (await salvar({ nome: novo.nome, data: novo.data || undefined, tema: novo.tema })) {
-            setNovo({ nome: '', data: '', tema: novo.tema })
+          if (await salvar({ nome: novo.nome, data: novo.data || undefined, tema: novo.temas[0], temas: novo.temas })) {
+            setNovo({ nome: '', data: '', temas: novo.temas })
             avisar('Evento criado.')
           }
         }}
@@ -116,7 +116,7 @@ function Eventos({ pin, eventos, catalogo, setEventos, avisar, falha }: Comum & 
           <input required placeholder="Nome do evento (ex.: Casamento Ana e João)" value={novo.nome} onChange={(e) => setNovo({ ...novo, nome: e.target.value })} />
           <input type="date" value={novo.data} onChange={(e) => setNovo({ ...novo, data: e.target.value })} aria-label="Data" />
         </div>
-        <Temas valor={novo.tema} onChange={(tema) => setNovo({ ...novo, tema })} />
+        <Temas valor={novo.temas} onChange={(temas) => setNovo({ ...novo, temas })} />
         <button className="gc-btn gc-btn--acento" type="submit">
           Criar evento
         </button>
@@ -132,7 +132,7 @@ function Eventos({ pin, eventos, catalogo, setEventos, avisar, falha }: Comum & 
                 <strong>{ev.nome}</strong>
                 <small>
                   {ev.data ? new Date(ev.data + 'T12:00').toLocaleDateString('pt-BR') + ' · ' : ''}
-                  {TEMAS.find((t) => t.id === ev.tema)?.nome} · {ev.naMesa ? 'garçom leva na mesa · ' : ''}{ev.ativo ? (ev.pausado ? 'pausado' : 'recebendo pedidos') : 'desativado'}
+                  {temasDoEvento(ev, catalogo).map((t) => TEMAS.find((x) => x.id === t)?.nome).join(' + ') || 'Sem produto ligado'} · {ev.naMesa ? 'garçom leva na mesa · ' : ''}{ev.ativo ? (ev.pausado ? 'pausado' : 'recebendo pedidos') : 'desativado'}
                 </small>
               </div>
               <button type="button" className={`gc-switch${ev.ativo ? ' is-on' : ''}`} aria-label={ev.ativo ? 'Desativar' : 'Ativar'} onClick={() => salvar({ ...ev, ativo: !ev.ativo })} />
@@ -189,15 +189,31 @@ function Eventos({ pin, eventos, catalogo, setEventos, avisar, falha }: Comum & 
   )
 }
 
-function Temas({ valor, onChange }: { valor: Tema; onChange: (t: Tema) => void }) {
+/** O que o evento serve: dá para marcar mais de um. O primeiro marcado define o visual da página. */
+function Temas({ valor, onChange }: { valor: Tema[]; onChange: (t: Tema[]) => void }) {
   return (
-    <div className="gc-temas">
-      {TEMAS.map((t) => (
-        <button key={t.id} type="button" className={`gc-tema gc-tema--${t.id}${valor === t.id ? ' is-on' : ''}`} onClick={() => onChange(t.id)}>
-          <strong>{t.nome}</strong>
-          <span>{t.descricao}</span>
-        </button>
-      ))}
+    <div className="gc-temas-bloco">
+      <span className="gc-temas-rotulo">O que vai ter no evento (pode marcar mais de um)</span>
+      <div className="gc-temas">
+        {TEMAS.map((t) => {
+          const on = valor.includes(t.id)
+          return (
+            <button
+              key={t.id}
+              type="button"
+              aria-pressed={on}
+              className={`gc-tema gc-tema--${t.id}${on ? ' is-on' : ''}`}
+              onClick={() => {
+                if (on && valor.length === 1) return
+                onChange(on ? valor.filter((x) => x !== t.id) : [...valor, t.id])
+              }}
+            >
+              <strong>{t.nome}</strong>
+              <span>{t.descricao}</span>
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 }
@@ -215,15 +231,20 @@ function EditarEvento({
   falha: (e: unknown) => void
   ev: Evento
   catalogo: Produto[]
-  onSalvar: (e: Partial<Evento>) => Promise<void>
+  onSalvar: (e: Partial<Evento> & { temas?: Tema[] }) => Promise<void>
   onCardapio: (d: string[]) => Promise<void>
   onExcluir?: () => void
 }) {
-  const [f, setF] = useState({ nome: ev.nome, data: ev.data ?? '', tema: ev.tema })
+  const [f, setF] = useState(() => {
+    const temas = temasDoEvento(ev, catalogo)
+    return { nome: ev.nome, data: ev.data ?? '', temas: temas.length ? temas : [ev.tema] }
+  })
+  const tema = f.temas[0]
+  const misto = f.temas.length > 1
   const [pg, setPg] = useState<PaginaEvento>(ev.pagina ?? {})
   const [naMesa, setNaMesa] = useState(Boolean(ev.naMesa))
-  const padrao = paginaPadrao(f.tema)
-  const padraoEn = paginaPadraoEn(f.tema)
+  const padrao = paginaPadrao(tema, misto)
+  const padraoEn = paginaPadraoEn(tema, misto)
   type Texto = 'titulo' | 'destaque' | 'texto' | 'botao' | 'pronto'
   const campo = (k: Texto, rotulo: string, max: number) => (
     <label className="gc-campo">
@@ -243,7 +264,7 @@ function EditarEvento({
         <input value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} aria-label="Nome" />
         <input type="date" value={f.data} onChange={(e) => setF({ ...f, data: e.target.value })} aria-label="Data" />
       </div>
-      <Temas valor={f.tema} onChange={(tema) => setF({ ...f, tema })} />
+      <Temas valor={f.temas} onChange={(temas) => setF({ ...f, temas })} />
 
       <div className="gc-opcao-linha">
         <span>
@@ -307,7 +328,7 @@ function EditarEvento({
         <button
           type="button"
           className="gc-btn gc-btn--acento"
-          onClick={() => onSalvar({ id: ev.id, ativo: ev.ativo, nome: f.nome, data: f.data || undefined, tema: f.tema, pagina: pg, naMesa })}
+          onClick={() => onSalvar({ id: ev.id, ativo: ev.ativo, nome: f.nome, data: f.data || undefined, tema, temas: f.temas, pagina: pg, naMesa })}
         >
           Salvar evento
         </button>
@@ -318,7 +339,7 @@ function EditarEvento({
         )}
       </div>
       <h3 className="gc-sub">Cardápio deste evento</h3>
-      <EditorCardapio catalogo={catalogo} desligados={ev.desligados} onSalvar={onCardapio} />
+      <EditorCardapio key={ev.desligados.join()} catalogo={catalogo} desligados={ev.desligados} onSalvar={onCardapio} />
     </div>
   )
 }

@@ -240,6 +240,19 @@ export const TEMAS: { id: Tema; nome: string; descricao: string }[] = [
 export const PRODUTO_DO_TEMA: Record<Tema, string> = { refresh: 'aroska', chocolate: 'cascata', fondue: 'fondue' }
 /** Cascata e fondue usam o visual de chocolate. */
 export const visualDoTema = (t: Tema): 'refresh' | 'chocolate' => (t === 'refresh' ? 'refresh' : 'chocolate')
+/** Visual do copinho de cada produto (evento com vários produtos): Aroska é refresh, cascata e fondue são chocolate. */
+export function visualDoProduto(produtoId: string, padrao: Tema): 'refresh' | 'chocolate' {
+  const t = (Object.keys(PRODUTO_DO_TEMA) as Tema[]).find((k) => PRODUTO_DO_TEMA[k] === produtoId)
+  return visualDoTema(t ?? padrao)
+}
+/** Modos ligados no evento (o produto principal de cada um não está desligado), com o modo principal primeiro. */
+export function temasDoEvento(ev: Pick<Evento, 'tema' | 'desligados'>, catalogo?: Produto[]): Tema[] {
+  const ligados = TEMAS.map((t) => t.id).filter((t) => {
+    const id = PRODUTO_DO_TEMA[t]
+    return !ev.desligados.includes(id) && (!catalogo || catalogo.some((p) => p.id === id))
+  })
+  return [...ligados.filter((t) => t === ev.tema), ...ligados.filter((t) => t !== ev.tema)]
+}
 
 /** O que a equipe personaliza na página do convidado, por evento. Vazio = texto padrão. */
 export interface PaginaEvento {
@@ -290,7 +303,17 @@ const PAGINAS: Record<Tema, PaginaCompleta> = {
     cor: '#f2b37a',
   },
 }
-export const paginaPadrao = (tema: Tema): PaginaCompleta => ({ ...(PAGINAS[tema] ?? PAGINAS.refresh) })
+/** Evento com mais de um produto: texto geral, foto do carrinho. */
+const PAGINA_MISTA: Omit<PaginaCompleta, 'cor'> = {
+  titulo: 'Seu pedido,',
+  destaque: 'sem fila.',
+  texto: 'Escolha pelo celular. Avisamos no seu WhatsApp quando estiver pronto.',
+  botao: 'Fazer meu pedido',
+  pronto: 'Mostre o código no balcão da Ganê.',
+  fundo: '/images/gane-evento.webp',
+}
+/** misto: o evento tem mais de um produto (Aroska, copinho, fondue...). */
+export const paginaPadrao = (tema: Tema, misto = false): PaginaCompleta => ({ ...(PAGINAS[tema] ?? PAGINAS.refresh), ...(misto ? PAGINA_MISTA : {}) })
 
 const PAGINAS_EN: Record<Tema, Required<TextosPagina>> = {
   refresh: {
@@ -315,14 +338,21 @@ const PAGINAS_EN: Record<Tema, Required<TextosPagina>> = {
     pronto: 'Pick up your stick at the Ganê fondue.',
   },
 }
-export const paginaPadraoEn = (tema: Tema): Required<TextosPagina> => ({ ...(PAGINAS_EN[tema] ?? PAGINAS_EN.refresh) })
+const PAGINA_MISTA_EN: Required<TextosPagina> = {
+  titulo: 'Your order,',
+  destaque: 'no line.',
+  texto: 'Order from your phone. We will text you on WhatsApp when it is ready.',
+  botao: 'Start my order',
+  pronto: 'Show your code at the Ganê counter.',
+}
+export const paginaPadraoEn = (tema: Tema, misto = false): Required<TextosPagina> => (misto ? { ...PAGINA_MISTA_EN } : { ...(PAGINAS_EN[tema] ?? PAGINAS_EN.refresh) })
 
 /** Página do convidado no idioma: em inglês vale o texto em inglês do evento ou o padrão em inglês. */
-export function paginaNoIdioma(tema: Tema, pagina: PaginaEvento | undefined, idioma: 'pt' | 'en'): PaginaCompleta {
+export function paginaNoIdioma(tema: Tema, pagina: PaginaEvento | undefined, idioma: 'pt' | 'en', misto = false): PaginaCompleta {
   const cheios = (o: object | undefined) => Object.fromEntries(Object.entries(o ?? {}).filter(([k, v]) => v && k !== 'en'))
-  const base = { ...paginaPadrao(tema), ...cheios(pagina) } as PaginaCompleta
+  const base = { ...paginaPadrao(tema, misto), ...cheios(pagina) } as PaginaCompleta
   if (idioma === 'pt') return base
-  return { ...base, ...paginaPadraoEn(tema), ...cheios(pagina?.en) }
+  return { ...base, ...paginaPadraoEn(tema, misto), ...cheios(pagina?.en) }
 }
 
 export interface Evento {
@@ -345,12 +375,22 @@ export const levaNaMesa = (ev: { naMesa?: boolean } | null | undefined, mesa: st
 
 export const EVENTO_PADRAO = 'padrao'
 
-export function novoEvento(id: string, nome: string, catalogo: Produto[], data?: string, tema: Tema = 'refresh'): Evento {
-  // Evento de Aroska já nasce sem cascata e fondue, e assim por diante (dá para ligar depois)
-  const foco = PRODUTO_DO_TEMA[tema]
-  const outros = Object.values(PRODUTO_DO_TEMA).filter((id) => id !== foco && catalogo.some((p) => p.id === id))
-  const desligados = [...new Set([...desligadosPadrao(catalogo), ...outros])]
+export function novoEvento(id: string, nome: string, catalogo: Produto[], data?: string, tema: Tema = 'refresh', temas: Tema[] = [tema]): Evento {
+  // Só os produtos escolhidos nascem ligados (ex.: só Aroska; ou Aroska e fondue). Dá para mudar depois.
+  const desligados = trocarTemas(desligadosPadrao(catalogo), temas.length ? temas : [tema], catalogo)
   return { id, nome, tema, data, ativo: true, pausado: false, desligados }
+}
+
+/** Liga o produto principal de cada modo escolhido e desliga o dos outros; as opções desligadas continuam como estão. */
+export function trocarTemas(desligados: string[], temas: Tema[], catalogo: Produto[]): string[] {
+  const s = new Set(desligados)
+  for (const t of TEMAS) {
+    const id = PRODUTO_DO_TEMA[t.id]
+    if (!catalogo.some((p) => p.id === id)) continue
+    if (temas.includes(t.id)) s.delete(id)
+    else s.add(id)
+  }
+  return [...s]
 }
 
 /** Chave de liga/desliga: 'aroska' (produto) ou 'aroska.fruta.morango' (opção). */

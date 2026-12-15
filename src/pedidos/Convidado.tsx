@@ -23,6 +23,7 @@ import {
   paginaPadrao,
   podeMontar,
   visualDoTema,
+  visualDoProduto,
   fotoDoItem,
   visualDe,
   telefoneValido,
@@ -111,7 +112,9 @@ export function Convidado() {
   // Visual: cascata e fondue usam as animações de chocolate
   const tema: Tema = visualDoTema(modo)
   // Personalização do evento (textos, foto de fundo, cor), com o padrão do modo por baixo
-  const pagina = useMemo(() => paginaNoIdioma(modo, fila?.evento?.pagina, idioma), [modo, fila?.evento?.pagina, idioma])
+  // Mais de um produto no evento (ex.: Aroska e fondue): texto geral "Seu pedido, sem fila."
+  const misto = (fila?.produtos.length ?? 0) > 1
+  const pagina = useMemo(() => paginaNoIdioma(modo, fila?.evento?.pagina, idioma, misto), [modo, fila?.evento?.pagina, idioma, misto])
   useEffect(() => {
     document.documentElement.dataset.tema = tema
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#241a14')
@@ -163,6 +166,7 @@ export function Convidado() {
       <Montar
         produtos={fila.produtos}
         fundo={pagina.fundo}
+        fundoDoProduto={misto && !fila.evento?.pagina?.fundo}
         pausado={fila.pausado}
         onVoltar={() => setTela(sacola.length ? 'revisar' : 'entrada')}
         onPronto={(item) => {
@@ -459,13 +463,16 @@ const SUB_LIQUIDO: Record<string, [string, string]> = {
 
 function Montar({
   produtos,
-  fundo,
+  fundo: fundoEvento,
+  fundoDoProduto = false,
   pausado,
   onVoltar,
   onPronto,
 }: {
   produtos: Produto[]
   fundo: string
+  /** Evento com vários produtos e sem foto própria: depois de escolher, o topo mostra a foto do produto. */
+  fundoDoProduto?: boolean
   pausado: boolean
   onVoltar: () => void
   onPronto: (item: ItemEnviado) => void
@@ -487,6 +494,7 @@ function Montar({
   ]
   const atual = passos[passo]
   const tema = useContext(TemaCtx)
+  const fundo = fundoDoProduto && produto && atual !== 'produto' ? produto.img : fundoEvento
   // Montando: o copo em pé na frente da foto (a do sabor, se houver, ou a do evento) desfocada
   const montandoCopo = Boolean(produto && produto.grupos.length && atual !== 'produto' && atual !== 'estilo')
   const foto = produto && montandoCopo ? fotoDoItem(produto, escolhas) : fundo
@@ -540,7 +548,7 @@ function Montar({
         <img key={fotoTopo} src={fotoTopo} alt="" />
         {montandoCopo && produto && (
           <div className="lq-heroi__copo">
-            <Copinho visual={visualDe(produto, escolhas)} tema={tema} tamanho={150} palito={produto.id === 'fondue'} />
+            <Copinho visual={visualDe(produto, escolhas)} tema={visualDoProduto(produto.id, tema)} tamanho={150} palito={produto.id === 'fondue'} />
           </div>
         )}
       </div>
@@ -822,7 +830,7 @@ function Miniatura({ produto, escolhas, pronto, className }: { produto: Produto;
   const usarFoto = foto !== produto.img || !produto.grupos.length
   return (
     <span className={`lq-mini${usarFoto ? ' lq-mini--foto' : ' lq-mini--copo'}${className ? ` ${className}` : ''}`}>
-      {usarFoto ? <img src={foto} alt="" /> : <Copinho visual={visualDe(produto, escolhas)} tema={tema} tamanho={58} modo="pronto" palito={produto.id === 'fondue'} />}
+      {usarFoto ? <img src={foto} alt="" /> : <Copinho visual={visualDe(produto, escolhas)} tema={visualDoProduto(produto.id, tema)} tamanho={58} modo="pronto" palito={produto.id === 'fondue'} />}
     </span>
   )
 }
@@ -1111,7 +1119,7 @@ function Acompanhar({ id, telefone, fundo, msgPronto, onNovo }: { id: string; te
         <div className={`lq-acomp__foto lq-heroi--palco${pronto ? ' is-pronto' : ''}`} aria-hidden="true">
           <img src={fundo} alt="" />
           <div className="lq-heroi__copo">
-            <Copinho visual={p.itens[0].visual} modo={pronto ? 'pronto' : etapa === 1 ? 'batendo' : 'montando'} tema={tema} tamanho={150} palito={p.itens[0].produtoId === 'fondue'} />
+            <Copinho visual={p.itens[0].visual} modo={pronto ? 'pronto' : etapa === 1 ? 'batendo' : 'montando'} tema={visualDoProduto(p.itens[0].produtoId, tema)} tamanho={150} palito={p.itens[0].produtoId === 'fondue'} />
           </div>
         </div>
       ) : (

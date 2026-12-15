@@ -1,7 +1,7 @@
 import { emIngles as emInglesAgora } from '../idioma'
 import { AVISO_TELEFONE, AVISO_TELEFONE_EN } from './cardapio'
 import { emIngles } from './traducao'
-import type { EstadoFila, Evento, ItemEnviado, Pedido, Produto, StatusPedido, StatusPublico } from './cardapio'
+import type { EstadoFila, Evento, ItemEnviado, Pedido, Produto, StatusPedido, StatusPublico, Tema } from './cardapio'
 
 /** Mensagens da API para o convidado que usa o site em inglês. */
 const ERROS_EN: Record<string, string> = {
@@ -93,7 +93,7 @@ export const api = {
     chamar<{ ok: boolean; detalhe: string }>('/api/admin', { method: 'POST', body: JSON.stringify({ acao: 'testeWhats', telefone, tipo }) }, pin),
   salvarCatalogo: (pin: string, catalogo: Produto[]) =>
     chamar<{ catalogo: Produto[] }>('/api/admin', { method: 'POST', body: JSON.stringify({ acao: 'catalogo', catalogo }) }, pin),
-  salvarEvento: (pin: string, evento: Partial<Evento>) =>
+  salvarEvento: (pin: string, evento: Partial<Evento> & { temas?: Tema[] }) =>
     chamar<{ eventos: Evento[] }>('/api/admin', { method: 'POST', body: JSON.stringify({ acao: 'evento', evento }) }, pin),
   excluirEvento: (pin: string, id: string) =>
     chamar<{ eventos: Evento[] }>('/api/admin', { method: 'POST', body: JSON.stringify({ acao: 'excluirEvento', id }) }, pin),
