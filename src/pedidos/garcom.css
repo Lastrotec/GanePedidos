@@ -2045,3 +2045,43 @@
 .gc-en[open] summary {
   margin-bottom: 4px;
 }
+
+/* Filtro por produto (evento com vários produtos) */
+.gc-filtro {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.gc-filtro::-webkit-scrollbar {
+  display: none;
+}
+.gc-filtro > span {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.55;
+}
+.gc-filtro button {
+  flex: none;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(0, 0, 0, 0.14);
+  background: transparent;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: inherit;
+  cursor: pointer;
+}
+.gc-filtro button.is-on {
+  background: #2a1a10;
+  border-color: #2a1a10;
+  color: #fff;
+}
+.gc-itens li.is-outro {
+  opacity: 0.35;
+}

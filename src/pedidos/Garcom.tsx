@@ -11,6 +11,8 @@ import { InstalarApp } from './Instalar'
 
 const CHAVE_PIN = 'gane:pin'
 const CHAVE_EVENTO = 'gane:evento-garcom'
+/** Filtro de produto deste aparelho, por evento (ex.: a equipe do fondue só vê fondue). */
+const chaveFiltro = (evento: string) => `gane:filtro-garcom:${evento}`
 
 /** Tela de PIN compartilhada pelo painel do garçom e pelo /admin. */
 export function Entrar({ titulo, onEntrou }: { titulo: string; onEntrou: (pin: string) => void }) {
@@ -109,6 +111,9 @@ function Quadro({ pin, onSair }: { pin: string; onSair: () => void }) {
   const [menu, setMenu] = useState<string | null>(null)
   const [painel, setPainel] = useState<'cardapio' | 'opcoes' | null>(null)
   const [coluna, setColuna] = useState<Coluna>('novo')
+  const [filtro, setFiltro] = useState<string | null>(null)
+  const filtroRef = useRef<string | null>(null)
+  filtroRef.current = filtro
   const vistos = useRef<Set<string> | null>(null)
   const vistosCancel = useRef<Set<string> | null>(null)
   const timerDesfazer = useRef(0)
@@ -141,13 +146,14 @@ function Quadro({ pin, onSair }: { pin: string; onSair: () => void }) {
       setPedidos(r.pedidos)
       setEvento(r.evento)
       setWhatsAuto(r.whatsAutomatico)
-      const chegaram = r.pedidos.filter((p) => p.status === 'novo' && vistos.current && !vistos.current.has(p.id))
+      const doFiltro = (p: Pedido) => !filtroRef.current || p.itens.some((l) => l.produtoId === filtroRef.current)
+      const chegaram = r.pedidos.filter((p) => p.status === 'novo' && vistos.current && !vistos.current.has(p.id) && doFiltro(p))
       if (chegaram.length) {
         tocarAviso(1)
         setNovos(new Set(chegaram.map((p) => p.id)))
         window.setTimeout(() => setNovos(new Set()), 4000)
       }
-      const cancelaram = r.pedidos.filter((p) => p.sobra === 'pendente' && vistosCancel.current && !vistosCancel.current.has(p.id))
+      const cancelaram = r.pedidos.filter((p) => p.sobra === 'pendente' && vistosCancel.current && !vistosCancel.current.has(p.id) && doFiltro(p))
       if (cancelaram.length) tocarAviso(1)
       vistosCancel.current = new Set(r.pedidos.filter((p) => p.sobra === 'pendente').map((p) => p.id))
       vistos.current = new Set(r.pedidos.map((p) => p.id))
@@ -162,6 +168,7 @@ function Quadro({ pin, onSair }: { pin: string; onSair: () => void }) {
   useEffect(() => {
     if (!eventoId) return
     localStorage.setItem(CHAVE_EVENTO, eventoId)
+    setFiltro(localStorage.getItem(chaveFiltro(eventoId)))
     vistos.current = null
     void ler()
     const t = window.setInterval(() => {
@@ -252,18 +259,29 @@ function Quadro({ pin, onSair }: { pin: string; onSair: () => void }) {
     }
   }
 
+  // Produtos ligados no evento: com mais de um, cada aparelho pode ver só o seu
+  const produtosDoEvento = useMemo(() => (evento ? catalogo.filter((pr) => !evento.desligados.includes(pr.id)) : []), [catalogo, evento])
+  const filtroAtivo = filtro && produtosDoEvento.some((pr) => pr.id === filtro) ? filtro : null
+  const escolherFiltro = (id: string | null) => {
+    setFiltro(id)
+    if (!eventoId) return
+    if (id) localStorage.setItem(chaveFiltro(eventoId), id)
+    else localStorage.removeItem(chaveFiltro(eventoId))
+  }
+  const visiveis = useMemo(() => (filtroAtivo ? pedidos.filter((p) => p.itens.some((l) => l.produtoId === filtroAtivo)) : pedidos), [pedidos, filtroAtivo])
+
   const porColuna = useMemo(() => {
     const m: Record<Coluna, Pedido[]> = { novo: [], preparando: [], pronto: [] }
-    for (const p of pedidos) if (p.status in m) m[p.status as Coluna].push(p)
+    for (const p of visiveis) if (p.status in m) m[p.status as Coluna].push(p)
     m.pronto.sort((a, b) => (a.prontoEm ?? 0) - (b.prontoEm ?? 0))
     return m
-  }, [pedidos])
+  }, [visiveis])
 
   const ativos = eventos.filter((e) => e.ativo)
 
   // Cancelados pelo convidado depois de começar: garçom decide; reaproveitados viram sobra
-  const pendentes = pedidos.filter((p) => p.sobra === 'pendente')
-  const sobras = pedidos.filter((p) => p.sobra === 'sobra')
+  const pendentes = visiveis.filter((p) => p.sobra === 'pendente')
+  const sobras = visiveis.filter((p) => p.sobra === 'sobra')
   const sobraPara = (p: Pedido) => sobras.find((s) => chaveItens(s.itens) === chaveItens(p.itens))
 
   const decidir = async (p: Pedido, sobra: 'sobra' | 'descartado') => {
@@ -350,6 +368,20 @@ function Quadro({ pin, onSair }: { pin: string; onSair: () => void }) {
       {evento?.pausado && <div className="gc-aviso">Os convidados não conseguem pedir pelo QR agora. Toque em "Pausado" para voltar a receber.</div>}
       {erro && <div className="gc-aviso gc-aviso--erro">{erro}</div>}
 
+      {produtosDoEvento.length > 1 && (
+        <nav className="gc-filtro" aria-label="Mostrar pedidos de">
+          <span>Ver</span>
+          <button type="button" className={!filtroAtivo ? 'is-on' : undefined} aria-pressed={!filtroAtivo} onClick={() => escolherFiltro(null)}>
+            Todos
+          </button>
+          {produtosDoEvento.map((pr) => (
+            <button key={pr.id} type="button" className={filtroAtivo === pr.id ? 'is-on' : undefined} aria-pressed={filtroAtivo === pr.id} onClick={() => escolherFiltro(pr.id)}>
+              {pr.nome}
+            </button>
+          ))}
+        </nav>
+      )}
+
       {pendentes.length > 0 && (
         <section className="gc-cancelados" aria-label="Cancelados pelo convidado">
           {pendentes.map((p) => (
@@ -422,6 +454,7 @@ function Quadro({ pin, onSair }: { pin: string; onSair: () => void }) {
                   onWhats={() => avisarWhats(p)}
                   sobra={c.id !== 'pronto' ? sobraPara(p) : undefined}
                   onUsarSobra={(s) => usarSobra(p, s)}
+                  filtro={filtroAtivo}
                 />
               ))}
             </div>
@@ -532,7 +565,10 @@ function Cartao({
   onWhats,
   sobra,
   onUsarSobra,
+  filtro,
 }: {
+  /** Produto filtrado neste aparelho: itens de outro produto aparecem apagados. */
+  filtro?: string | null
   sobra?: Pedido
   onUsarSobra: (s: Pedido) => void
   p: Pedido
@@ -571,7 +607,7 @@ function Cartao({
         </p>
         <ul className="gc-itens">
           {p.itens.map((l, i) => (
-            <li key={i}>
+            <li key={i} className={filtro && l.produtoId !== filtro ? 'is-outro' : undefined}>
               <span className="gc-itens__img" style={{ ['--c' as string]: l.visual?.fruta?.cor ?? '#eee' }}>
                 <img src={l.visual?.fruta?.img ?? l.img} alt="" />
               </span>
